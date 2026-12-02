@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saul's Table</title>
+<meta name="theme-color" content="#0b271f"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Saul's Table - multi-player blackjack for PC Service OS (Nov 29, 2026).
+   One landscape screen: the table scene on the left (saul.js: Saul, his window, his breaks, everyone's seats, drawn from what the table sends
+   on the table's clock, so every screen shows the same thing), your hand, bankrolls and the talk on the right. */
+:root{--felt:#12382c;--deep:#0b271f;--panel:rgba(0,0,0,.28);--edge:rgba(236,227,203,.14);--ink:#ece3cb;--dim:#a9b8a6;--brass:#d6a94c;--red:#e0483d;--ok:#5fd38a;
+  --display:"Silkscreen","Courier New",monospace;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:14px/1.4 var(--body)}
+body{background:radial-gradient(ellipse 120% 80% at 30% 0%,var(--felt) 0%,var(--deep) 100%)}
+button{font:500 13px var(--mono);color:var(--ink);background:#1b1d1f;border:1px solid #3a3e41;border-radius:7px;padding:6px 10px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover:not(:disabled){border-color:var(--brass)}button:disabled{opacity:.3;cursor:default}
+button.go{color:#1d1408;background:var(--brass);border-color:var(--brass);font-weight:600}
+input{font:inherit;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid #3a3e41;border-radius:7px;padding:7px 9px}
+.hide{display:none!important}
+/* lobby */
+#lobby{max-width:440px;margin:8vh auto;padding:22px;text-align:center;background:var(--panel);border:1px solid var(--edge);border-radius:14px}
+#lobby h1{font:400 24px var(--display);color:var(--brass);margin:0 0 6px}#lobby p{color:var(--dim);margin:0 0 10px}
+#lobby .row{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}#lobby input{width:170px;text-align:center}#lmsg{color:var(--brass);min-height:1.4em}
+/* the one screen */
+#app{position:fixed;inset:0;display:flex;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#stage{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+#saul{image-rendering:pixelated;image-rendering:crisp-edges;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);background:#000;display:block}
+#side{width:clamp(250px,31vw,400px);min-height:0;display:flex;flex-direction:column;gap:7px}
+@media (orientation:portrait){#app{flex-direction:column}#stage{flex:0 0 auto}#side{width:100%;flex:1}}
+.box{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:7px 9px}
+#top{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#top b{font:400 14px var(--display);color:var(--brass);flex:1;white-space:nowrap}
+#top button,#top span{font-size:11px;padding:4px 7px}
+.tag{font:500 11px var(--mono);color:var(--dim);border:1px solid #3a3e41;border-radius:6px;padding:4px 7px}#conn.bad{color:var(--red);border-color:var(--red)}
+/* you */
+#you .hd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--dim)}
+#you .hd b{color:var(--ink)}
+#mine{display:flex;gap:10px;align-items:center;min-height:62px;margin-top:4px}
+#mine .hand{display:flex;gap:3px}
+#mine .tot{margin-left:auto;font:400 26px var(--display);color:#fff;text-align:right;line-height:1}
+#mine .tot small{display:block;font:500 11px var(--mono);color:var(--dim)}
+#status{font-size:13px;color:var(--brass);min-height:1.3em;margin-top:3px}
+.timer{height:3px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;margin-top:4px}.timer i{display:block;height:100%;width:0;background:var(--brass)}
+/* cards */
+.c{width:40px;height:58px;border-radius:5px;background:#fbf7ec;color:#141414;position:relative;box-shadow:0 2px 5px rgba(0,0,0,.45);font-family:var(--mono);flex:0 0 auto}
+.c b{position:absolute;left:4px;top:2px;font-size:14px;line-height:1}.c i{position:absolute;right:4px;bottom:1px;font-style:normal;font-size:22px;line-height:1}
+.c.r{color:#d2322a}.c.sm{width:22px;height:31px;border-radius:3px}.c.sm b{font-size:10px;left:2px;top:1px}.c.sm i{font-size:12px;right:2px}
+.c.new{animation:deal .3s ease-out}@keyframes deal{from{transform:translateY(-24px) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+/* keys */
+#keys{display:flex;gap:5px;flex-wrap:wrap;min-height:38px;align-items:center}
+#keys button{flex:1 1 auto;min-height:36px}
+#keys .chip{flex:0 0 38px;width:38px;height:38px;border-radius:50%;padding:0;color:#fff;font-weight:600;border:3px dashed rgba(255,255,255,.75)}
+#keys .c5{background:#b8322a}#keys .c25{background:#23743f}#keys .c100{background:#151515}
+/* table + talk */
+#players{max-height:30%;overflow:auto}.lbhd{display:flex;justify-content:space-between;align-items:center;font:500 11px var(--mono);color:var(--dim);margin-bottom:3px}.lbhd button,#tip{font-size:10px;padding:2px 6px}#tip{margin-left:6px}
+.lb{display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;font-size:13px}.lb .w{font-family:var(--mono);font-size:12px;text-align:right}.lb .up{color:var(--ok)}.lb .dn{color:#ff7468}.lb small{color:var(--dim);font-size:11px}
+.pl{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid rgba(236,227,203,.07);font-size:13px}.pl:last-child{border:0}
+.pl .n{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}.pl .n.off{color:var(--dim);font-weight:400;font-style:italic}
+.pl.turn .n:before{content:"▶ ";color:var(--brass)}.pl .hs{display:flex;gap:2px;align-items:center;flex:1;min-width:0;overflow:hidden}.pl .hs span{font-family:var(--mono);font-size:12px;color:var(--dim);margin:0 3px}
+.pl .m{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+.res{font:400 10px var(--display);padding:0 4px;border-radius:3px;white-space:nowrap}
+.res.win,.res.blackjack{background:var(--ok);color:#06240f}.res.lose,.res.bust{background:var(--red);color:#fff}.res.push{background:var(--dim);color:#111}
+#talk{flex:1;min-height:60px;display:flex;flex-direction:column}
+#log{flex:1;min-height:0;overflow:auto;font-size:12.5px;display:flex;flex-direction:column;gap:2px}
+#log .s{color:var(--brass)}#log b{font-weight:600}
+#chat{display:flex;gap:5px;margin-top:5px}#chat input{flex:1;min-width:0;padding:5px 8px;font-size:13px}#chat button{padding:4px 9px}
+#msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:8px;z-index:9;font-size:13px}
+@media (max-height:430px){#mine{min-height:46px}.c{width:30px;height:44px}.c b{font-size:11px}.c i{font-size:16px}#mine .tot{font-size:20px}#keys button{min-height:32px}#keys .chip{flex-basis:34px;width:34px;height:34px}#side{gap:5px}.box{padding:5px 7px}}
+</style></head>
+<body>
+<div id="lobby"><h1>Saul's Table</h1><div id="lmsg">Pulling up a chair...</div></div>
+
+<div id="app" class="hide">
+  <div id="stage"><canvas id="saul" width="480" height="300" aria-label="Saul at the table"></canvas></div>
+  <div id="side">
+    <div id="top"><b>Saul's Table</b><button id="mus">Music off</button><button id="snd">Sound off</button><span class="tag" id="conn">…</span></div>
+    <div class="box" id="you">
+      <div class="hd"><span>Bank <b id="bank">$0</b></span><span id="hand2"></span><span>Bet <b id="bet">$0</b></span><button id="tip" title="Tip Saul $1 (between hands): each $1 makes a blackjack more likely on your next hand">Tip $1</button></div>
+      <div id="mine"></div>
+      <div id="status"></div>
+      <div class="timer"><i id="tbar"></i></div>
+    </div>
+    <div id="keys"></div>
+    <div class="box" id="players"><div class="lbhd"><span>Bankrolls</span><button id="reset" title="Everybody back to $100">Reset</button></div><div id="board"></div></div>
+    <div class="box" id="talk"><div id="log"></div>
+      <form id="chat"><input id="ctext" maxlength="140" placeholder="Say something" enterkeyhint="send"><button>Send</button></form></div>
+  </div>
+</div>
+<div id="msg" class="hide"></div>
+
+<script src="saul.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => '$' + (Math.round(n * 100) / 100).toLocaleString('en-US');
+const ls = { get(k) { try { return localStorage.getItem('saultable:' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('saultable:' + k, v); } catch {} } };
+// Nov 30, 2026 (app merge): inside app.pcsne.com the page gets a short ticket from the app (#k=...) and talks to the doorway at pcserv.pcsne.com
+const K = new URLSearchParams(location.hash.slice(1)).get('k') || '', DOOR = K ? 'https://pcserv.pcsne.com' : '';
+let pid = '';   // set by the table from your sign-in
+let ws = null, G = null, code = '', tries = 0, lastLog = 0, soundOn = ls.get('sound') === '1', actx = null, wasTurn = false, paidHand = -1, sitTried = 0, seen = new Set();
+
+// ---------- one table for now: the first one in opens it, everyone else joins it ----------
+(async () => {
+  try { const r = await fetch(DOOR + '/play/new' + (K ? '?k=' + encodeURIComponent(K) : ''), { method: 'POST', credentials: K ? 'omit' : 'same-origin' }); const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { if (K) { $('#lmsg').textContent = 'Sign in again in the app, then reopen Saul\'s BJ.'; return; } (window.top || window).location.href = j.login || '/auth/login?back=/apps/table/'; return; }
+    if (!r.ok) throw new Error(j.error || r.status); enter(j.code); }
+  catch (e) { $('#lmsg').textContent = 'Could not reach the table: ' + e.message; }
+})();
+function enter(c) {
+  code = c; $('#lobby').classList.add('hide'); $('#app').classList.remove('hide'); fit(); connect();
+}
+function connect() {
+  ws = new WebSocket(K ? 'wss://pcserv.pcsne.com/play/ws?t=' + code + '&k=' + encodeURIComponent(K) : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play/ws?t=' + code);
+  ws.onopen = () => { tries = 0; conn(true); ws.send(JSON.stringify({ t: 'join' })); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'you') pid = m.pid; else if (m.t === 'state') onState(m.g); else if (m.t === 'err') flash(m.text); };
+  ws.onclose = () => { conn(false); setTimeout(connect, Math.min(10000, 800 * 2 ** tries++)); };
+}
+const conn = ok => { $('#conn').textContent = ok ? 'live' : 'reconnecting'; $('#conn').classList.toggle('bad', !ok); };
+const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+let ft = 0; function flash(t) { const m = $('#msg'); m.textContent = t; m.classList.remove('hide'); clearTimeout(ft); ft = setTimeout(() => m.classList.add('hide'), 2500); }
+const showSnd = () => $('#snd').textContent = soundOn ? 'Sound on' : 'Sound off'; showSnd();
+$('#snd').onclick = () => { soundOn = !soundOn; ls.set('sound', soundOn ? '1' : '0'); wake(); showSnd(); };
+function wake() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (actx && actx.state === 'suspended') actx.resume(); }
+function beep(f, ms, d = 0) { if (!soundOn || !actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = .035; o.connect(g).connect(actx.destination); const t = actx.currentTime + d; o.start(t); o.stop(t + ms / 1000); }
+$('#chat').onsubmit = e => { e.preventDefault(); const t = $('#ctext').value.trim(); if (t) send({ t: 'chat', text: t }); $('#ctext').value = ''; $('#ctext').blur(); };
+
+// keep Saul as big as the screen allows, in landscape or portrait
+function fit() {
+  const st = $('#stage'), cv = $('#saul'), portrait = innerHeight > innerWidth;
+  const w = portrait ? st.parentElement.clientWidth - 16 : st.clientWidth, h = portrait ? Math.min(innerHeight * .5, w * 300 / 480) : st.clientHeight;
+  const s = Math.min(w / 480, h / 300); cv.style.width = Math.floor(480 * s) + 'px'; cv.style.height = Math.floor(300 * s) + 'px';
+}
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
+
+// ---------- Saul's scene (saul.js), drawn every frame on the table clock ----------
+let skews = [];
+const skew = () => skews.length ? Math.max(...skews) : 0;
+const sctx = $('#saul').getContext('2d');
+let lastN = 0;
+function frame() {
+  if (G && window.SaulScene) { const ty = SaulScene.draw(sctx, G, Date.now() + skew(), pid);
+    if (ty && ty.n > lastN && ty.n % 2 === 0) blip(); lastN = ty ? ty.n || 0 : 0; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function blip() { if (!soundOn || !actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = 300 + Math.random() * 260; g.gain.value = .02; o.connect(g).connect(actx.destination); const t = actx.currentTime; o.start(t); o.stop(t + .03); }
+
+// ---------- chiptune (Music button) ----------
+let musicOn = ls.get('music') === '1', musT = null, musStep = 0;
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+const MEL = [72,0,76,79, 77,76,74,0, 72,74,76,72, 71,0,67,0, 69,72,76,0, 74,72,71,72, 74,0,79,77, 76,74,72,0];   // island lounge tune
+const BAS = [48,48,55,55, 53,53,50,50, 48,48,52,52, 43,43,47,47, 45,45,52,52, 50,50,43,43, 47,47,55,55, 48,48,48,48];
+function tone(f, d, type, vol) { if (!actx || !f) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d); }
+function music(on) { clearInterval(musT); musT = null; if (!on) return; wake();
+  musT = setInterval(() => { const i = musStep++ % MEL.length; if (MEL[i]) tone(NOTE(MEL[i]), .22, 'square', .018); if (i % 2 === 0) tone(NOTE(BAS[i]), .4, 'triangle', .03); }, 230); }
+const showMus = () => $('#mus').textContent = musicOn ? 'Music on' : 'Music off'; showMus();
+$('#mus').onclick = () => { musicOn = !musicOn; ls.set('music', musicOn ? '1' : '0'); showMus(); music(musicOn); };
+document.addEventListener('pointerdown', () => { if (musicOn && !musT) music(true); }, { once: true });
+$('#tip').onclick = () => { wake(); send({ t: 'tip', amt: 1 }); };
+$('#reset').onclick = () => { if (confirm('Reset everybody\'s bankroll to $100 and start a new season?')) send({ t: 'reset' }); };
+
+// ---------- phone controls on the table: tap = hit, swipe = stand, double-tap = double ----------
+{ const cv = $('#saul'); let down = null, lastTap = 0, tapT = 0;
+  const myTurn = () => G && G.phase === 'playing' && G.turn && G.turn.pid === pid;
+  cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  cv.addEventListener('pointerup', e => { if (!down || !myTurn()) { down = null; return; } const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { clearTimeout(tapT); return doAct('stand'); }
+    const now = Date.now(); if (now - lastTap < 300) { clearTimeout(tapT); lastTap = 0; return doAct('double'); }
+    lastTap = now; tapT = setTimeout(() => doAct('hit'), 300); }); }
+
+// ---------- state ----------
+function onState(g) {
+  skews.push(g.now - Date.now()); if (skews.length > 30) skews.shift();
+  G = g; render();
+}
+
+// ---------- keys (only the ones that do something now) ----------
+function myHand(g) { const hs = g.hands[pid]; if (!hs || !hs.length) return null; let i = 0;
+  if (g.turn && g.turn.pid === pid) i = g.turn.h; else { const k = hs.findIndex(h => !h.done); i = k >= 0 ? k : hs.length - 1; } return { hs, i, h: hs[i] }; }
+function canSplit(g) { const m = myHand(g); if (!m) return false; const h = m.h, rv = c => ['10', 'J', 'Q', 'K'].includes(c.slice(0, -1)) ? 10 : c.slice(0, -1);
+  return m.hs.length === 1 && h.cards.length === 2 && rv(h.cards[0]) === rv(h.cards[1]) && g.people[pid].chips >= h.bet; }
+function keyList(g) {
+  const me = g.people[pid]; if (!me) return [];
+  if (!g.seats.includes(pid)) return g.seats.includes(null) ? [['', 'Sit down', 'sitdown', 'go']] : [];
+  const my = g.bets[pid];
+  if (g.phase === 'betting') {
+    if (me.chips < g.limits.min && !my) return [['enter', 'Ask Saul for ' + money(g.limits.rebuy), 'rebuy', 'go']];
+    const k = g.limits.chips.map((v, i) => [String(i + 1), String(v), 'bet:' + v, 'chip c' + v, me.chips < v]);
+    if (g.last[pid] && (!my || my.amt !== g.last[pid])) k.push(['r', 'Same ' + money(g.last[pid]), 'rebet']);
+    if (my) k.push(['c', 'Clear', 'clear']); if (my && !my.ready) k.push(['enter', 'Deal', 'ready', 'go']);
+    if (!my) k.push(['', 'Leave', 'unsit']); return k;
+  }
+  if (g.phase === 'playing' && g.turn && g.turn.pid === pid) { const h = myHand(g).h, k = [['h', 'Hit', 'hit', 'go'], ['s', 'Stand', 'stand', 'go']];
+    if (h.cards.length === 2 && me.chips >= h.bet) k.push(['d', 'Double', 'double']); if (canSplit(g)) k.push(['p', 'Split', 'split']); return k; }
+  return [];
+}
+let keysSig = '';
+function drawKeys(g) {
+  const k = keyList(g), sig = JSON.stringify(k); if (sig === keysSig) return; keysSig = sig;
+  $('#keys').innerHTML = k.map(([key, label, act, cls, dis]) => `<button data-key="${key}" data-act="${act}" class="${cls || ''}" ${dis ? 'disabled' : ''} title="${key ? 'Key: ' + key.toUpperCase() : ''}">${esc(label)}</button>`).join('');
+}
+function doAct(act) {
+  wake(); if (!G) return;
+  if (act === 'sitdown') { ls.set('watch:' + code, ''); sitTried = 0; return render(); }
+  if (act === 'unsit') ls.set('watch:' + code, '1');
+  if (act.startsWith('bet:')) return send({ t: 'bet', amt: Number(act.slice(4)) });
+  send({ t: act });
+}
+$('#keys').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) doAct(b.dataset.act); });
+document.addEventListener('keydown', e => {
+  if (!G || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key === 'Enter' ? 'enter' : e.key.toLowerCase(); const b = [...document.querySelectorAll('#keys button')].find(x => x.dataset.key === k);
+  if (b && !b.disabled) { e.preventDefault(); doAct(b.dataset.act); }
+});
+
+// ---------- drawing ----------
+const RES = { win: 'WIN', lose: 'LOSE', push: 'PUSH', bust: 'BUST', blackjack: 'BLACKJACK' };
+function card(c, key, sm) { const isNew = key && !seen.has(key); if (key) seen.add(key);
+  const r = c.slice(0, -1), s = c.slice(-1); return `<div class="c${/[♥♦]/.test(s) ? ' r' : ''}${sm ? ' sm' : ''}${isNew ? ' new' : ''}"><b>${r}</b><i>${s}</i></div>`; }
+function render() {
+  const g = G, me = g.people[pid]; if (!me) return;
+  if (!g.seats.includes(pid) && Date.now() - sitTried > 3000 && !ls.get('watch:' + code)) { const s = g.seats.indexOf(null); if (s >= 0) { sitTried = Date.now(); send({ t: 'sit', seat: s }); } }
+  if (g.phase === 'betting') seen = new Set();
+  const mine = myHand(g), my = g.bets[pid], seated = g.seats.includes(pid), myTurn = g.phase === 'playing' && g.turn && g.turn.pid === pid;
+  $('#bank').textContent = money(me.chips); $('#bet').textContent = money(mine ? mine.hs.reduce((a, h) => a + h.bet, 0) : my ? my.amt : 0);
+  $('#hand2').textContent = mine && mine.hs.length > 1 ? 'Hand ' + (mine.i + 1) + ' of ' + mine.hs.length : '';
+  let st = '';
+  if (mine) {
+    const h = mine.h;
+    $('#mine').innerHTML = `<div class="hand">${h.cards.map((c, j) => card(c, g.handNo + ':' + mine.i + ':' + j)).join('')}</div><div class="tot">${h.bj ? 'BJ' : h.total}<small>${h.soft ? 'soft' : ''}${h.doubled ? ' doubled' : ''}</small></div>`;
+    if (g.phase === 'done') { const net = mine.hs.reduce((a, x) => a + (x.net || 0), 0); st = net > 0 ? 'You win ' + money(net) + '!' : net < 0 ? 'You lose ' + money(-net) + '.' : 'Push.'; }
+    else if (myTurn) st = matchMedia('(pointer:coarse)').matches ? 'Your turn. Tap the table to hit, swipe to stand, double-tap to double.' : 'Your turn.';
+    else if (g.phase === 'dealer') st = 'Saul plays his hand...';
+    else if (mine.hs.every(x => x.bust)) st = 'Bust.';
+    else st = 'Waiting for ' + (g.turn ? esc(g.people[g.turn.pid]?.name) : 'the table') + '...';
+  } else {
+    $('#mine').innerHTML = '';
+    if (!seated) st = g.seats.every(Boolean) ? 'The table is full. Watching.' : 'Watching.';
+    else if (g.phase === 'betting') st = me.chips < g.limits.min && !my ? 'Out of chips.' : my ? (my.ready ? 'Ready. Waiting for the others...' : 'Bet ' + money(my.amt) + '. Deal when ready.') : 'Place your bet.';
+    else st = 'Sitting out this hand.';
+  }
+  $('#status').textContent = st;
+  drawKeys(g);
+  const rows = Object.entries(g.people).sort((a, b) => b[1].chips - a[1].chips);
+  $('#board').innerHTML = '<div class="lb">' + rows.map(([id, p]) => `<span>${esc(p.name)}${id === pid ? ' (you)' : ''}${p.online ? '' : ' <small>away</small>'}<br><small>${p.rebuys ? 'rebuys ' + p.rebuys + ' · ' : ''}${p.tips ? 'tipped ' + money(p.tips) : ''}</small></span><span class="w ${p.won >= 0 ? 'up' : 'dn'}">${p.won >= 0 ? '+' : '-'}${money(Math.abs(p.won))}</span><span class="w">${money(p.chips)}</span>`).join('') + '</div>';
+  $('#reset').classList.toggle('hide', g.phase !== 'betting');
+  $('#tip').disabled = g.phase !== 'betting';
+  const L = $('#log'), atEnd = L.scrollTop + L.clientHeight >= L.scrollHeight - 10;
+  L.innerHTML = g.log.map(l => `<div${l.saul ? ' class="s"' : ''}><b>${esc(l.who)}:</b> ${esc(l.text)}</div>`).join('');
+  const newest = g.log.length ? g.log[g.log.length - 1].at : 0; if (atEnd || newest > lastLog) L.scrollTop = L.scrollHeight; lastLog = newest;
+  if (myTurn && !wasTurn) { beep(660, 90); beep(880, 120, .1); try { navigator.vibrate && navigator.vibrate(150); } catch {} } wasTurn = myTurn;
+  if (g.phase === 'done' && g.hands[pid] && paidHand !== g.handNo) { paidHand = g.handNo; const net = g.hands[pid].reduce((a, x) => a + (x.net || 0), 0); if (net > 0) { beep(523, 90); beep(659, 90, .1); beep(784, 160, .2); } }
+}
+setInterval(() => { if (!G) return; const now = Date.now() + skew(); let until = 0, span = 1;
+  if (G.phase === 'playing' && G.turn) { until = G.turn.until; span = 30000; } else if (G.phase === 'betting' && G.deadline) { until = G.deadline; span = 20000; }
+  $('#tbar').style.width = (until ? Math.max(0, Math.min(100, (until - now) / span * 100)) : 0) + '%'; }, 250);
+})();
+</script>
+</body></html>
