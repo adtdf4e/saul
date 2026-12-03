@@ -18,15 +18,22 @@ fig.style.pointerEvents = "none"; fig.style.cssText += ";border-radius:4px;box-s
 function placeSaul() { if (!L || !L.sa) return; const a = L.sa;
   fig.style.left = a.x + "px"; fig.style.top = a.y + "px"; fig.style.width = a.w + "px"; fig.style.height = a.h + "px"; }
 let bubKey = "";
-function saulBubble(bd) { // bd = the firmware's bubble area (138x40); we find its text pixels and redraw them on a new bubble
-  const d = bd.data, Wd = bd.width, Hd = bd.height; let wx0 = 1e9, wy0 = 1e9, wx1 = -1, wy1 = -1, wc = 0;
-  for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) { const o = (y * Wd + x) * 4; if (d[o] > 240 && d[o + 1] > 240 && d[o + 2] > 240) { wc++; if (x < wx0) wx0 = x; if (x > wx1) wx1 = x; if (y < wy0) wy0 = y; if (y > wy1) wy1 = y; } }
+function saulBubble(bd) { // bd = the firmware's bubble area (starts at source x 176, y 2); we find its text pixels and redraw them on a new bubble
+  const d = bd.data, Wd = bd.width, Hd = bd.height, N = Wd * Hd, white = new Uint8Array(N); let wc = 0;
+  for (let n = 0; n < N; n++) { const o = n * 4; if (d[o] > 240 && d[o + 1] > 240 && d[o + 2] > 240) { white[n] = 1; wc++; } }
   if (wc < 300) return false;
+  // the bubble's inside is the biggest connected white area (stray white bits of a prop like CLINK! are ignored)
+  const lab = new Int32Array(N); let bestN = 0, bestL = 0, nl = 0, stack = [];
+  for (let n0 = 0; n0 < N; n0++) { if (!white[n0] || lab[n0]) continue; nl++; let cnt = 0; stack.length = 0; stack.push(n0); lab[n0] = nl;
+    while (stack.length) { const n = stack.pop(); cnt++; const x = n % Wd; if (x > 0 && white[n - 1] && !lab[n - 1]) { lab[n - 1] = nl; stack.push(n - 1); } if (x < Wd - 1 && white[n + 1] && !lab[n + 1]) { lab[n + 1] = nl; stack.push(n + 1); } if (n >= Wd && white[n - Wd] && !lab[n - Wd]) { lab[n - Wd] = nl; stack.push(n - Wd); } if (n < N - Wd && white[n + Wd] && !lab[n + Wd]) { lab[n + Wd] = nl; stack.push(n + Wd); } }
+    if (cnt > bestN) { bestN = cnt; bestL = nl; } }
+  if (bestN < 300) return false;
+  let wx0 = 1e9, wy0 = 1e9, wx1 = -1, wy1 = -1; for (let n = 0; n < N; n++) if (lab[n] === bestL) { const x = n % Wd, y = (n / Wd) | 0; if (x < wx0) wx0 = x; if (x > wx1) wx1 = x; if (y < wy0) wy0 = y; if (y > wy1) wy1 = y; }
   const px = []; let tx0 = 1e9, ty0 = 1e9, tx1 = -1, ty1 = -1;
-  for (let y = wy0 + 3; y <= wy1 - 3; y++) for (let x = wx0 + 3; x <= wx1 - 3; x++) { const o = (y * Wd + x) * 4; if (d[o] < 110 && d[o + 1] < 110 && d[o + 2] < 110) { px.push(x, y); if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; } }
+  for (let y = wy0; y <= wy1; y++) for (let x = wx0; x <= wx1; x++) { const o = (y * Wd + x) * 4; if (d[o] < 110 && d[o + 1] < 110 && d[o + 2] < 110) { const ex = x - wx0, ey = y - wy0; if ((ex < 3 || wx1 - x < 3) && (ey < 3 || wy1 - y < 3)) continue; px.push(x, y); if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; } }
   if (!px.length) return false;
   const a = L.sa, u = a.h / 98, left = a.x + a.w - 8 * u, room = W - 4 - left, tw = tx1 - tx0 + 1, th = ty1 - ty0 + 1;
-  let k = Math.max(1, Math.round(u * 1.15)); const padx = () => 5 * k, tail = () => 5 * k; while (k > 1 && tail() + 2 * padx() + tw * k > room) k--;
+  let k = Math.max(1, Math.round(u * 1.15)); k = Math.max(.4, Math.min(k, room / (tw + 15))); const padx = () => 5 * k, tail = () => 5 * k;
   const w = tail() + 2 * padx() + tw * k, h = th * k + 2 * 4 * k, key = k + ":" + tw + ":" + th + ":" + px.length + ":" + px[0] + ":" + px[px.length - 1] + ":" + px[px.length >> 1];
   const dp = Math.min(3, devicePixelRatio || 1);
   if (key !== bubKey) { bubKey = key; bub.width = Math.ceil((w + 4) * dp); bub.height = Math.ceil((h + 4) * dp); const c = bub.getContext("2d"); c.setTransform(dp, 0, 0, dp, 0, 0); c.clearRect(0, 0, w + 4, h + 4);
@@ -40,8 +47,11 @@ function saulFrame() {
   const sc = document.getElementById("saulc"), show = !!(sc && sc.width >= 314 && L);
   if (!show) { fig.style.display = bub.style.display = "none"; return; }
   fig.style.display = "block"; const fc = fig.getContext("2d"); fc.drawImage(sc, 4, 0, 178, 98, 0, 0, 178, 98);
-  try { const t = fc.getImageData(158, 0, 20, 32), d = t.data; for (let i = 0; i < d.length; i += 4) if ((d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) || (d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 90)) { d[i] = 0x20; d[i + 1] = 0x24; d[i + 2] = 0xa8; } fc.putImageData(t, 158, 0); } catch (e) {}   // wipe the firmware's own bubble tail
-  let ok = false; try { ok = saulBubble(sc.getContext("2d").getImageData(172, 4, 138, 40)); } catch (e) {}
+  try { const t = fc.getImageData(158, 0, 20, 32), d = t.data; for (let i = 0; i < d.length; i += 4) if ((d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) || (d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 90)) { d[i] = 0x20; d[i + 1] = 0x24; d[i + 2] = 0xa8; } fc.putImageData(t, 158, 0);
+    const u2 = fc.getImageData(150, 14, 30, 26), e = u2.data;   // the long diagonal tail of the firmware bubble (from his mouth up to the right)
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 30; x++) { const sx = x + 154, sy = y + 14, i = (y * 30 + x) * 4; if (sy <= 20 + (178 - sx) * 1.2 + 4 && sx >= 154 && ((e[i] > 200 && e[i + 1] > 200 && e[i + 2] > 200) || (e[i] < 90 && e[i + 1] < 90 && e[i + 2] < 110))) { e[i] = 0x20; e[i + 1] = 0x24; e[i + 2] = 0xa8; } }
+    fc.putImageData(u2, 150, 14); } catch (e) {}   // wipe the firmware's own bubble tail
+  let ok = false; try { ok = saulBubble(sc.getContext("2d").getImageData(176, 2, 138, 58)); } catch (e) {}
   bub.style.display = ok ? "block" : "none";
 }
 
