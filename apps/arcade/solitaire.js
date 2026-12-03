@@ -12,19 +12,36 @@ const box = host.querySelector("#sbox"), cv = host.querySelector("#sc"), ctx = c
 let W = 0, H = 0, dpr = 1, L = null;
 // Saul sits on the table between the waste and the aces: his window and figure here, his speech bubble over the aces while he talks (both cut from the firmware's own picture)
 const fig = document.createElement("canvas"), bub = document.createElement("canvas");
-fig.width = 168; fig.height = 98; bub.width = 138; bub.height = 40;
+fig.width = 160; fig.height = 98; 
 for (const c of [fig, bub]) { c.style.cssText = "position:absolute;display:none;image-rendering:pixelated;image-rendering:crisp-edges"; box.appendChild(c); }
-fig.style.cssText += ";cursor:pointer;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#2024a8"; bub.style.pointerEvents = "none";
-fig.onclick = () => { try { document.getElementById("saulbox").click(); } catch (e) {} };
-function placeSaul() { if (!L || !L.sa) return; const a = L.sa, s = a.w / 168, bs = Math.max(.2, Math.min(s, (W - 2 - (a.x + a.w)) / 138));
-  fig.style.left = a.x + "px"; fig.style.top = a.y + "px"; fig.style.width = a.w + "px"; fig.style.height = a.h + "px";
-  bub.style.left = (a.x + a.w) + "px"; bub.style.top = (a.y + 4 * s) + "px"; bub.style.width = (138 * bs) + "px"; bub.style.height = (40 * bs) + "px"; }
+fig.style.pointerEvents = "none"; fig.style.cssText += ";border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#2024a8"; bub.style.pointerEvents = "none"; bub.style.imageRendering = "auto"; bub.style.filter = "drop-shadow(0 3px 4px rgba(0,0,0,.5))";
+function placeSaul() { if (!L || !L.sa) return; const a = L.sa;
+  fig.style.left = a.x + "px"; fig.style.top = a.y + "px"; fig.style.width = a.w + "px"; fig.style.height = a.h + "px"; }
+let bubKey = "";
+function saulBubble(bd) { // bd = the firmware's bubble area (138x40); we find its text pixels and redraw them on a new bubble
+  const d = bd.data, Wd = bd.width, Hd = bd.height; let wx0 = 1e9, wy0 = 1e9, wx1 = -1, wy1 = -1, wc = 0;
+  for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) { const o = (y * Wd + x) * 4; if (d[o] > 240 && d[o + 1] > 240 && d[o + 2] > 240) { wc++; if (x < wx0) wx0 = x; if (x > wx1) wx1 = x; if (y < wy0) wy0 = y; if (y > wy1) wy1 = y; } }
+  if (wc < 300) return false;
+  const px = []; let tx0 = 1e9, ty0 = 1e9, tx1 = -1, ty1 = -1;
+  for (let y = wy0 + 3; y <= wy1 - 3; y++) for (let x = wx0 + 3; x <= wx1 - 3; x++) { const o = (y * Wd + x) * 4; if (d[o] < 110 && d[o + 1] < 110 && d[o + 2] < 110) { px.push(x, y); if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; } }
+  if (!px.length) return false;
+  const a = L.sa, u = a.h / 98, left = a.x + a.w - 2, room = W - 4 - left, tw = tx1 - tx0 + 1, th = ty1 - ty0 + 1;
+  let k = Math.max(1, Math.round(u * 1.15)); const padx = () => 5 * k, tail = () => 5 * k; while (k > 1 && tail() + 2 * padx() + tw * k > room) k--;
+  const w = tail() + 2 * padx() + tw * k, h = th * k + 2 * 4 * k, key = k + ":" + tw + ":" + th + ":" + px.length + ":" + px[0] + ":" + px[px.length - 1] + ":" + px[px.length >> 1];
+  const dp = Math.min(3, devicePixelRatio || 1);
+  if (key !== bubKey) { bubKey = key; bub.width = Math.ceil((w + 4) * dp); bub.height = Math.ceil((h + 4) * dp); const c = bub.getContext("2d"); c.setTransform(dp, 0, 0, dp, 0, 0); c.clearRect(0, 0, w + 4, h + 4);
+    const bx = 2 + tail(), by = 2, bw = w - tail(), r = Math.min(h / 2, 5 * k);
+    c.beginPath(); c.roundRect ? c.roundRect(bx, by, bw, h, r) : c.rect(bx, by, bw, h); c.moveTo(bx + 1, by + h * .3); c.lineTo(2, by + h * .5); c.lineTo(bx + 1, by + h * .62); c.closePath();
+    c.fillStyle = "#fffdf6"; c.fill(); c.lineJoin = "round"; c.strokeStyle = "#1a1a1a"; c.lineWidth = Math.max(1.5, k * .7); c.stroke();
+    c.fillStyle = "#111"; for (let i = 0; i < px.length; i += 2) c.fillRect(bx + 4 * k + (px[i] - tx0) * k, by + 4 * k + (px[i + 1] - ty0) * k, k, k); }
+  bub.style.width = (w + 4) + "px"; bub.style.height = (h + 4) + "px"; bub.style.left = (left - 2) + "px"; bub.style.top = (a.y + a.h * .08) + "px"; return true;
+}
 function saulFrame() {
-  const sc = document.getElementById("saulc"), show = !!(sc && sc.width >= 314 && L && !dealing && !win);
+  const sc = document.getElementById("saulc"), show = !!(sc && sc.width >= 314 && L);
   if (!show) { fig.style.display = bub.style.display = "none"; return; }
-  fig.style.display = "block"; fig.getContext("2d").drawImage(sc, 4, 0, 168, 98, 0, 0, 168, 98);
-  let w = 0; try { const d = sc.getContext("2d").getImageData(190, 10, 80, 24).data; for (let i = 0; i < d.length; i += 12) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) w++; } catch (e) {}
-  if (w > 100) { bub.getContext("2d").drawImage(sc, 172, 4, 138, 40, 0, 0, 138, 40); bub.style.display = "block"; } else bub.style.display = "none";
+  fig.style.display = "block"; fig.getContext("2d").drawImage(sc, 4, 0, 160, 98, 0, 0, 160, 98);
+  let ok = false; try { ok = saulBubble(sc.getContext("2d").getImageData(172, 4, 138, 40)); } catch (e) {}
+  bub.style.display = ok ? "block" : "none";
 }
 
 function say(t, force) { const n = Date.now(); if (!force && n - lastSay < 6000) return; lastSay = n; api.say(t); }
@@ -44,10 +61,10 @@ const FLY = 300, PER = 75;
 const ordOf = (c, i) => i * 7 - (i * (i - 1)) / 2 + (c - i);
 function startDeal(show) {
   if (!show) { dealing = null; draw(); return; }
-  dealing = { t0: Date.now(), now: Date.now() }; try { api.dealer(true); api.react("deal", 28 * PER + FLY + 400); } catch (e) {}
+  dealing = { t0: Date.now(), now: Date.now() }; try { api.react("deal", 28 * PER + FLY + 400); } catch (e) {}
   draw();
 }
-function endDeal() { dealing = null; try { api.dealer(false); } catch (e) {} draw(); }
+function endDeal() { dealing = null; draw(); }
 function react(kind, line, p) {
   const n = Date.now(); if (n - lastReact < 7000 || Math.random() > (p === undefined ? 1 : p)) return; lastReact = n;
   if (line) say(Array.isArray(line) ? api.pick(line) : line, true); try { api.react(kind); } catch (e) {}
@@ -66,9 +83,9 @@ function layout() {
   const total = cw * 7 + g * 6, x0 = (W - total) / 2, ty = m + ch + g * 1.6;
   L = { cw, ch, g, x0, m, ty, colX: i => x0 + i * (cw + g), top: m, fd: ch * .13, fu: ch * (H > W * 1.25 ? .44 : .31) };
   // top row: skinnier cards (stock, waste, 4 ace piles) so Saul and his window fit between the waste and the aces
-  const tw = cw * .8, wasteW = tw * (draw3 ? 1.5 : 1); L.tw = tw;
+  const tw = cw * .72, wasteW = tw * (draw3 ? 1.5 : 1); L.tw = tw;
   L.tx = i => i < 2 ? x0 + i * (tw + g) : x0 + total - 4 * tw - 3 * g + (i - 2) * (tw + g);
-  const lx = L.tx(1) + wasteW + g, avail = Math.max(10, L.tx(2) - g - lx), sw = Math.min(avail, ch * 1.714), sh = sw / 1.714;
+  const lx = L.tx(1) + wasteW + g, avail = Math.max(10, L.tx(2) - g - lx), sw = Math.min(avail, ch * 1.633), sh = sw / 1.633;
   L.sa = { x: lx + (avail - sw) / 2, y: m + (ch - sh) / 2, w: sw, h: sh };
   placeSaul(); draw();
 }
@@ -117,7 +134,7 @@ function draw() {
   });
   for (let c = 0; c < 7; c++) { const col = S.tab[c]; if (!col.length) { slot(L.colX(c), L.ty, "K"); continue; }
     for (let i = 0; i < col.length; i++) { if (drag && drag.src === "t" && drag.c === c && i >= drag.i) break; const p = cardPos(c, i);
-      if (dealing) { const el = dealing.now - dealing.t0 - ordOf(c, i) * PER; if (el < 0) continue; if (el < FLY) { const k = 1 - Math.pow(1 - el / FLY, 3), ox = W / 2 - L.cw / 2, oy = -L.ch * .6; drawBack(ox + (p.x - ox) * k, oy + (p.y - oy) * k, col[i]); continue; } }
+      if (dealing) { const el = dealing.now - dealing.t0 - ordOf(c, i) * PER; if (el < 0) continue; if (el < FLY) { const k = 1 - Math.pow(1 - el / FLY, 3), ox = L.sa.x + L.sa.w / 2 - L.cw / 2, oy = L.sa.y + L.sa.h / 2 - L.ch / 2; drawBack(ox + (p.x - ox) * k, oy + (p.y - oy) * k, col[i]); continue; } }
       col[i].up ? drawFace(p.x, p.y, col[i]) : drawBack(p.x, p.y, col[i]); } }
   if (hint) { const pulse = .5 + .5 * Math.sin(Date.now() / 120); ctx.strokeStyle = "rgba(255,214,90," + (.6 + .4 * pulse) + ")"; ctx.lineWidth = 3; for (const h of [hint.from, hint.to]) if (h) { rr(h.x - 2, h.y - 2, (h.w || L.cw) + 4, h.h + 4, L.cw * .11); ctx.stroke(); } }
   if (drag) { drag.cards.forEach((c, k) => drawFace(drag.x, drag.y + k * L.fu, c, true)); }
@@ -171,7 +188,7 @@ function startAuto() { if (!canAuto()) return; auto = true; const step = () => {
 // ---------- win ----------
 function doWin() {
   clearInterval(timer); const bonus = secs > 30 ? Math.max(0, Math.floor(700000 / secs)) : 0; score += bonus; if (score > best) { best = score; api.store.set("sol.best", best); } if (score > 0) api.cloud.post("sol", api.store.get("tet.ini", "SOL") || "SOL", score, moves).then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); updStat(); } }); updStat();
-  say(api.pick(["WINNER! DRINKS ARE ON ME.", "YOU'RE A REGULAR CARD SHARK.", "WELL I'LL BE. YOU DID IT."]), true); try { api.dealer(true); lastReact = 0; react("win"); } catch (e) {}
+  say(api.pick(["WINNER! DRINKS ARE ON ME.", "YOU'RE A REGULAR CARD SHARK.", "WELL I'LL BE. YOU DID IT."]), true); try { lastReact = 0; react("win"); } catch (e) {}
   const items = []; for (let k = 12; k >= 0; k--) for (let f = 0; f < 4; f++) items.push({ f, k });
   win = { items, next: 0, last: 0, fly: [], t: Date.now() }; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
@@ -180,7 +197,7 @@ function stepWin() {
   if (win.next < win.items.length && now - win.last > 110) { const it = win.items[win.next++]; win.last = now; win.fly.push({ c: { s: it.f, r: it.k + 1 }, x: L.tx(2 + it.f), y: L.top, vx: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random() * 4), vy: -2 - Math.random() * 3 }); }
   for (const p of win.fly) { p.vy += .35; p.x += p.vx; p.y += p.vy; if (p.y + L.ch > H) { p.y = H - L.ch; p.vy *= -.78; } drawFace(p.x, p.y, p.c); }
   win.fly = win.fly.filter(p => p.x > -L.cw * 2 && p.x < W + L.cw);
-  if (!host.querySelector(".over") && now - win.t > 5000) { const o = document.createElement("div"); o.className = "over"; o.innerHTML = 'YOU WIN!<p>Score ' + score + (score >= best ? " (best)" : "") + " · " + secs + " seconds</p>"; const b = document.createElement("button"); b.className = "go"; b.textContent = "Deal again"; b.onclick = () => { try { api.dealer(false); } catch (e) {} newGame(); }; o.appendChild(b); host.appendChild(o); }
+  if (!host.querySelector(".over") && now - win.t > 5000) { const o = document.createElement("div"); o.className = "over"; o.innerHTML = 'YOU WIN!<p>Score ' + score + (score >= best ? " (best)" : "") + " · " + secs + " seconds</p>"; const b = document.createElement("button"); b.className = "go"; b.textContent = "Deal again"; b.onclick = () => { newGame(); }; o.appendChild(b); host.appendChild(o); }
 }
 
 // ---------- input ----------
@@ -235,6 +252,6 @@ bd.onclick = () => { draw3 = !draw3; api.store.set("sol.d3", draw3); bd.textCont
 const ro = new ResizeObserver(layout); ro.observe(box);
 const key = e => { if (e.key === "u" || (e.ctrlKey && e.key === "z")) doUndo(); else if (e.key === "h") doHint(); else if (e.key === " ") { e.preventDefault(); drawStock(); } };
 addEventListener("keydown", key);
-this.stop = () => { try { api.dealer(false); api.table(false); } catch (e) {} fig.remove(); bub.remove(); cancelAnimationFrame(raf); clearInterval(timer); ro.disconnect(); removeEventListener("keydown", key); };
+this.stop = () => { try { api.table(false); } catch (e) {} fig.remove(); bub.remove(); cancelAnimationFrame(raf); clearInterval(timer); ro.disconnect(); removeEventListener("keydown", key); };
 try { api.table(true); } catch (e) {} layout(); newGame(true); say("SOLITAIRE. TAP A CARD AND I'LL MOVE IT, OR DRAG IT.", true); raf = requestAnimationFrame(loop);
 } });
