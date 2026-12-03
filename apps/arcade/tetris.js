@@ -6,13 +6,18 @@ const BASE = { I: ["0000", "1111", "0000", "0000"], O: ["11", "11"], T: ["010", 
 const COL = { I: "#31d7e8", O: "#f2d02b", T: "#b45ae6", S: "#4cd25a", Z: "#ee4b44", J: "#3f6df0", L: "#f08a2b" };
 const rot = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
 const SH = {}; for (const k in BASE) { let m = BASE[k].map(r => r.split("").map(Number)); SH[k] = [m]; for (let i = 0; i < 3; i++) { m = rot(m); SH[k].push(m); } }
-let cv, ctx, raf = 0, G = null, hi = api.store.get("tet.hi", 0), over = false;
+let cv, ctx, raf = 0, G = null, over = false;
+const TOPN = 10; let top = api.store.get("tet.top", null);
+if (!Array.isArray(top)) { top = []; const old = api.store.get("tet.hi", 0); if (old > 0) top.push({ n: "---", s: old, l: 0 }); }
+let hi = top.length ? top[0].s : 0;
+const st0 = document.createElement("style"); st0.textContent = ".tetp .pad button{min-width:0;font-size:14px}.tetp .pad button.rotb{background:#2a4a7a;border-color:#6aa0e8;font-size:15px}.tetp .pad button.dropb{background:#7a2a22;border-color:#b5483c}.tetp .hs{border-collapse:collapse;font:12px var(--mono);color:var(--ink);margin:2px 0}.tetp .hs td{padding:1px 10px}.tetp .hs tr.me{color:var(--brass);font-weight:bold}.tetp .over input{font:400 26px var(--disp);width:4.2em;text-align:center;text-transform:uppercase;background:#0c1520;color:var(--brass);border:2px solid var(--brass);border-radius:8px;padding:6px}@media (orientation:portrait){.tetp .pad{gap:4px;flex:0 0 calc(50% - 3px);width:calc(50% - 3px);min-width:0;box-sizing:border-box}.tetp .pad button{flex:1 1 0;min-width:0;min-height:72px;padding:0 2px;font-size:12px}.tetp .pad button.rotb{font-size:13px}}";
+
 host.innerHTML = '<div class="play"><div class="mid"><canvas id="tc"></canvas></div></div>';
-const play = host.querySelector(".play"), mid = host.querySelector(".mid"); cv = host.querySelector("#tc"); cv.width = LW; cv.height = LH; ctx = cv.getContext("2d");
+const play = host.querySelector(".play"), mid = host.querySelector(".mid"); host.appendChild(st0); host.classList.add("tetp"); cv = host.querySelector("#tc"); cv.width = LW; cv.height = LH; ctx = cv.getContext("2d");
 let soft = 0;
 const act = { l: () => move(-1), r: () => move(1), rot: () => rotate(1), drop: () => hard(), hold: () => holdP() };
 const pL = api.pad(play, "l", [{ t: "◀", rep: 85, down: act.l }, { t: "▶", rep: 85, down: act.r }, { t: "▼", down: () => soft = 1, up: () => soft = 0 }]); play.insertBefore(pL, mid);
-api.pad(play, "r", [{ t: "⟳", down: act.rot }, { t: "DROP", cls: "fire", down: act.drop }, { t: "HOLD", down: act.hold }]);
+api.pad(play, "r", [{ t: "ROTATE", cls: "rotb", down: act.rot }, { t: "DROP", cls: "dropb", down: act.drop }, { t: "HOLD", down: act.hold }]);
 const fit = () => api.fit(cv, mid, LW, LH); new ResizeObserver(fit).observe(mid); fit();
 
 let bag = [];
@@ -33,7 +38,21 @@ function lockPiece() {
   else spawn();
   if (G.score > hi) hi = G.score;
 }
-function endGame() { over = true; api.store.set("tet.hi", hi); const o = document.createElement("div"); o.className = "over"; o.innerHTML = "GAME OVER<p>Score " + G.score + " · Lines " + G.lines + " · High " + hi + "</p>"; const b = document.createElement("button"); b.className = "go"; b.textContent = "Play again"; b.onclick = newGame; o.appendChild(b); host.appendChild(o); api.say(api.pick(["TOP OF THE SCREEN. THAT'S THE END.", "NICE RUN. AGAIN?"]), 6000); }
+function hsTable(me) { return '<table class="hs">' + top.map((e, k) => '<tr' + (e === me ? ' class="me"' : '') + '><td>' + (k + 1) + '.</td><td>' + String(e.n).replace(/</g, "") + '</td><td style="text-align:right">' + e.s + '</td></tr>').join("") + '</table>'; }
+function endGame() {
+  over = true; const o = document.createElement("div"); o.className = "over"; host.appendChild(o);
+  const again = () => { o.remove(); newGame(); };
+  const show = me => { o.innerHTML = "GAME OVER<p>Score " + G.score + " · Lines " + G.lines + "</p><p>TOP 10</p>" + hsTable(me); const b = document.createElement("button"); b.className = "go"; b.textContent = "Play again"; b.onclick = again; o.appendChild(b); };
+  const qual = G.score > 0 && (top.length < TOPN || G.score > top[top.length - 1].s);
+  if (!qual) { show(null); api.say(api.pick(["TOP OF THE SCREEN. THAT'S THE END.", "NICE RUN. AGAIN?"]), 6000); return; }
+  o.innerHTML = "NEW HIGH SCORE!<p>Score " + G.score + " · Lines " + G.lines + "</p><p>Enter your initials</p>";
+  const inp = document.createElement("input"); inp.maxLength = 3; inp.placeholder = "AAA"; inp.autocapitalize = "characters"; inp.autocomplete = "off"; inp.spellcheck = false; inp.value = api.store.get("tet.ini", "");
+  const b = document.createElement("button"); b.className = "go"; b.textContent = "Save";
+  const save = () => { const n = (inp.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "AAA").slice(0, 3); api.store.set("tet.ini", n); const me = { n, s: G.score, l: G.lines }; top.push(me); top.sort((a, c) => c.s - a.s); top = top.slice(0, TOPN); api.store.set("tet.top", top); hi = top[0].s; show(top.includes(me) ? me : null); };
+  b.onclick = save; inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") save(); }; inp.onkeyup = e => e.stopPropagation();
+  o.appendChild(inp); o.appendChild(b); setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
+  api.say("NEW HIGH SCORE. DON'T SPEND IT ALL IN ONE PLACE.", 6000);
+}
 const SPEED = [48, 43, 38, 33, 28, 23, 18, 13, 8, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2];
 function tick() {
   if (!G || over) return;
@@ -68,6 +87,6 @@ let sx = 0, sy = 0, st = 0, lx = 0;
 cv.addEventListener("pointerdown", e => { sx = lx = e.clientX; sy = e.clientY; st = Date.now(); cv.setPointerCapture(e.pointerId); });
 cv.addEventListener("pointermove", e => { if (!st) return; const step = cv.getBoundingClientRect().width / LW * CS; while (e.clientX - lx > step) { move(1); lx += step; } while (lx - e.clientX > step) { move(-1); lx -= step; } });
 cv.addEventListener("pointerup", e => { if (!st) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - st < 300) rotate(1); else if (dy > 60 && Math.abs(dx) < dy) hard(); st = 0; });
-this.stop = () => { cancelAnimationFrame(raf); removeEventListener("keydown", kd); removeEventListener("keyup", ku); api.store.set("tet.hi", hi); };
+this.stop = () => { cancelAnimationFrame(raf); removeEventListener("keydown", kd); removeEventListener("keyup", ku); };
 newGame(); raf = requestAnimationFrame(loop);
 } });
