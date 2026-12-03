@@ -16,6 +16,7 @@ button.go{color:#1d1408;background:var(--brass);border-color:var(--brass);font-w
 #hdr{display:flex;align-items:center;gap:8px;padding:2px 6px;min-height:0;flex:none;background:rgba(0,0,0,.3);border-bottom:1px solid rgba(236,227,203,.14)}
 #saulbox{position:relative;z-index:30;transform-origin:50% 0;transition:transform .35s ease;flex:none;height:34px;cursor:pointer;border-radius:4px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 #saulc{height:34px;width:auto;aspect-ratio:314/98;image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#2024a8}
+body.tbl #saulbox:not(.dealer):not(.big){visibility:hidden}
 #saulbox.dealer{pointer-events:none;box-shadow:0 6px 22px rgba(0,0,0,.6)}
 #saulbox.big{position:fixed;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;width:min(94vw,160vh)}
 #saulbox.big #saulc{height:auto;width:100%}
@@ -85,7 +86,7 @@ function dealer(on) {
   b.style.transform = ""; const r = b.getBoundingClientRect(), sc = Math.max(1, Math.min(2.6, innerWidth * .72 / r.width, innerHeight * .2 / r.height));
   b.classList.add("dealer"); b.style.transform = "translate(" + Math.round(innerWidth / 2 - (r.left + r.width / 2)) + "px,0) scale(" + sc.toFixed(2) + ")";
 }
-const api = { cloud, say, pick, store, dealer, react: (k, ms) => { try { SaulCYD.react(k, ms); } catch (e) {} }, saul: () => window.SaulCYD, back: () => menu(),
+const api = { cloud, say, pick, store, dealer, table: on => document.body.classList.toggle("tbl", !!on), react: (k, ms) => { try { SaulCYD.react(k, ms); } catch (e) {} }, saul: () => window.SaulCYD, back: () => menu(),
   // pads: build a pad with buttons; each {t:text, cls, down(), up()}; returns the element
   pad(parent, cls, btns) { const p = document.createElement("div"); p.className = "pad " + cls; parent.appendChild(p);
     for (const b of btns) { const e = document.createElement("button"); e.textContent = b.t; if (b.cls) e.className = b.cls; p.appendChild(e);
