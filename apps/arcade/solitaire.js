@@ -46,12 +46,13 @@ function saulBubble(bd) { // bd = the firmware's bubble area (starts at source x
 function saulFrame() {
   const sc = document.getElementById("saulc"), show = !!(sc && sc.width >= 314 && L);
   if (!show) { fig.style.display = bub.style.display = "none"; return; }
-  fig.style.display = "block"; const fc = fig.getContext("2d"); fc.drawImage(sc, 4, 0, 178, 98, 0, 0, 178, 98);
-  try { const t = fc.getImageData(158, 0, 20, 32), d = t.data; for (let i = 0; i < d.length; i += 4) if ((d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) || (d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 90)) { d[i] = 0x20; d[i + 1] = 0x24; d[i + 2] = 0xa8; } fc.putImageData(t, 158, 0);
-    const u2 = fc.getImageData(150, 14, 30, 26), e = u2.data;   // the long diagonal tail of the firmware bubble (from his mouth up to the right)
-    for (let y = 0; y < 26; y++) for (let x = 0; x < 30; x++) { const sx = x + 154, sy = y + 14, i = (y * 30 + x) * 4; if (sy <= 20 + (178 - sx) * 1.2 + 4 && sx >= 154 && ((e[i] > 200 && e[i + 1] > 200 && e[i + 2] > 200) || (e[i] < 90 && e[i + 1] < 90 && e[i + 2] < 110))) { e[i] = 0x20; e[i + 1] = 0x24; e[i + 2] = 0xa8; } }
-    fc.putImageData(u2, 150, 14); } catch (e) {}   // wipe the firmware's own bubble tail
   let ok = false; try { ok = saulBubble(sc.getContext("2d").getImageData(176, 2, 138, 58)); } catch (e) {}
+  fig.style.display = "block"; const fc = fig.getContext("2d"); fc.drawImage(sc, 4, 0, 178, 98, 0, 0, 178, 98);
+  if (ok) try {   // only while a bubble is up: wipe the firmware's own bubble tail (white wedge from his mouth to the upper right); his props (needle, drink, smoke) are left alone the rest of the time
+    const t = fc.getImageData(158, 0, 20, 32), d = t.data; for (let i = 0; i < d.length; i += 4) if ((d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) || (d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 90)) { d[i] = 0x20; d[i + 1] = 0x24; d[i + 2] = 0xa8; } fc.putImageData(t, 158, 0);
+    const u2 = fc.getImageData(150, 14, 30, 26), e = u2.data;
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 30; x++) { const sx = x + 154, sy = y + 14, i = (y * 30 + x) * 4; if (sy <= 20 + (178 - sx) * 1.2 + 4 && sx >= 154 && ((e[i] > 200 && e[i + 1] > 200 && e[i + 2] > 200) || (e[i] < 90 && e[i + 1] < 90 && e[i + 2] < 110))) { e[i] = 0x20; e[i + 1] = 0x24; e[i + 2] = 0xa8; } }
+    fc.putImageData(u2, 150, 14); } catch (e) {}
   bub.style.display = ok ? "block" : "none";
 }
 
