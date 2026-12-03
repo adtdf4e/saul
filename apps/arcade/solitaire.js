@@ -12,7 +12,7 @@ const box = host.querySelector("#sbox"), cv = host.querySelector("#sc"), ctx = c
 let W = 0, H = 0, dpr = 1, L = null;
 // Saul sits on the table between the waste and the aces: his window and figure here, his speech bubble over the aces while he talks (both cut from the firmware's own picture)
 const fig = document.createElement("canvas"), bub = document.createElement("canvas");
-fig.width = 160; fig.height = 98; 
+fig.width = 178; fig.height = 98; 
 for (const c of [fig, bub]) { c.style.cssText = "position:absolute;display:none;image-rendering:pixelated;image-rendering:crisp-edges"; box.appendChild(c); }
 fig.style.pointerEvents = "none"; fig.style.cssText += ";border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#2024a8"; bub.style.pointerEvents = "none"; bub.style.imageRendering = "auto"; bub.style.filter = "drop-shadow(0 3px 4px rgba(0,0,0,.5))";
 function placeSaul() { if (!L || !L.sa) return; const a = L.sa;
@@ -25,7 +25,7 @@ function saulBubble(bd) { // bd = the firmware's bubble area (138x40); we find i
   const px = []; let tx0 = 1e9, ty0 = 1e9, tx1 = -1, ty1 = -1;
   for (let y = wy0 + 3; y <= wy1 - 3; y++) for (let x = wx0 + 3; x <= wx1 - 3; x++) { const o = (y * Wd + x) * 4; if (d[o] < 110 && d[o + 1] < 110 && d[o + 2] < 110) { px.push(x, y); if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; } }
   if (!px.length) return false;
-  const a = L.sa, u = a.h / 98, left = a.x + a.w - 2, room = W - 4 - left, tw = tx1 - tx0 + 1, th = ty1 - ty0 + 1;
+  const a = L.sa, u = a.h / 98, left = a.x + a.w - 8 * u, room = W - 4 - left, tw = tx1 - tx0 + 1, th = ty1 - ty0 + 1;
   let k = Math.max(1, Math.round(u * 1.15)); const padx = () => 5 * k, tail = () => 5 * k; while (k > 1 && tail() + 2 * padx() + tw * k > room) k--;
   const w = tail() + 2 * padx() + tw * k, h = th * k + 2 * 4 * k, key = k + ":" + tw + ":" + th + ":" + px.length + ":" + px[0] + ":" + px[px.length - 1] + ":" + px[px.length >> 1];
   const dp = Math.min(3, devicePixelRatio || 1);
@@ -39,7 +39,8 @@ function saulBubble(bd) { // bd = the firmware's bubble area (138x40); we find i
 function saulFrame() {
   const sc = document.getElementById("saulc"), show = !!(sc && sc.width >= 314 && L);
   if (!show) { fig.style.display = bub.style.display = "none"; return; }
-  fig.style.display = "block"; fig.getContext("2d").drawImage(sc, 4, 0, 160, 98, 0, 0, 160, 98);
+  fig.style.display = "block"; const fc = fig.getContext("2d"); fc.drawImage(sc, 4, 0, 178, 98, 0, 0, 178, 98);
+  try { const t = fc.getImageData(158, 0, 20, 32), d = t.data; for (let i = 0; i < d.length; i += 4) if ((d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) || (d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 90)) { d[i] = 0x20; d[i + 1] = 0x24; d[i + 2] = 0xa8; } fc.putImageData(t, 158, 0); } catch (e) {}   // wipe the firmware's own bubble tail
   let ok = false; try { ok = saulBubble(sc.getContext("2d").getImageData(172, 4, 138, 40)); } catch (e) {}
   bub.style.display = ok ? "block" : "none";
 }
@@ -85,8 +86,8 @@ function layout() {
   // top row: skinnier cards (stock, waste, 4 ace piles) so Saul and his window fit between the waste and the aces
   const tw = cw * .72, wasteW = tw * (draw3 ? 1.5 : 1); L.tw = tw;
   L.tx = i => i < 2 ? x0 + i * (tw + g) : x0 + total - 4 * tw - 3 * g + (i - 2) * (tw + g);
-  const lx = L.tx(1) + wasteW + g, avail = Math.max(10, L.tx(2) - g - lx), sw = Math.min(avail, ch * 1.633), sh = sw / 1.633;
-  L.sa = { x: lx + (avail - sw) / 2, y: m + (ch - sh) / 2, w: sw, h: sh };
+  const lx = L.tx(1) + wasteW + g, avail = Math.max(10, L.tx(2) - g - lx), sw = Math.min(avail, ch * 1.816), sh = sw / 1.816;
+  L.sa = { x: lx, y: m + (ch - sh) / 2, w: sw, h: sh };
   placeSaul(); draw();
 }
 function colSpacing(c) {
