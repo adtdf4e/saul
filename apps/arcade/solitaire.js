@@ -3,6 +3,7 @@
 "use strict";
 const SUITS = ["♠", "♥", "♦", "♣"], RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], isRed = s => s === 1 || s === 2;
 let S = null, undo = [], draw3 = api.store.get("sol.d3", false), t0 = 0, secs = 0, timer = 0, raf = 0, drag = null, hint = null, win = null, auto = false, moves = 0, score = 0, lastSay = 0, best = api.store.get("sol.best", 0);
+api.cloud.top("sol").then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); } });
 const logo = new Image(); logo.src = "logo.png";
 
 host.innerHTML = '<div style="display:flex;flex-direction:column;width:100%;height:100%"><div id="sbox" style="flex:1;min-height:0;position:relative"><canvas id="sc"></canvas></div>' +
@@ -125,7 +126,7 @@ function startAuto() { if (!canAuto()) return; auto = true; const step = () => {
 
 // ---------- win ----------
 function doWin() {
-  clearInterval(timer); const bonus = secs > 30 ? Math.max(0, Math.floor(700000 / secs)) : 0; score += bonus; if (score > best) { best = score; api.store.set("sol.best", best); } updStat();
+  clearInterval(timer); const bonus = secs > 30 ? Math.max(0, Math.floor(700000 / secs)) : 0; score += bonus; if (score > best) { best = score; api.store.set("sol.best", best); } if (score > 0) api.cloud.post("sol", api.store.get("tet.ini", "SOL") || "SOL", score, moves).then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); updStat(); } }); updStat();
   say(api.pick(["WINNER! DRINKS ARE ON ME.", "YOU'RE A REGULAR CARD SHARK.", "WELL I'LL BE. YOU DID IT."]), true); try { api.saul().breakNow(); } catch (e) {}
   const items = []; for (let k = 12; k >= 0; k--) for (let f = 0; f < 4; f++) items.push({ f, k });
   win = { items, next: 0, last: 0, fly: [], t: Date.now() }; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

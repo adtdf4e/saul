@@ -10,6 +10,7 @@ let cv, ctx, raf = 0, G = null, over = false;
 const TOPN = 10; let top = api.store.get("tet.top", null);
 if (!Array.isArray(top)) { top = []; const old = api.store.get("tet.hi", 0); if (old > 0) top.push({ n: "---", s: old, l: 0 }); }
 let hi = top.length ? top[0].s : 0;
+api.cloud.top("tet").then(t => { if (t && t.length) { top = t.map(e => ({ n: e.n, s: e.s, l: e.l })); hi = top[0].s; api.store.set("tet.top", top); } });
 const st0 = document.createElement("style"); st0.textContent = ".tetp .pad button{min-width:0;font-size:14px}.tetp .pad button.rotb{background:#2a4a7a;border-color:#6aa0e8;font-size:15px}.tetp .pad button.dropb{background:#7a2a22;border-color:#b5483c}.tetp .hs{border-collapse:collapse;font:12px var(--mono);color:var(--ink);margin:2px 0}.tetp .hs td{padding:1px 10px}.tetp .hs tr.me{color:var(--brass);font-weight:bold}.tetp .over input{font:400 26px var(--disp);width:4.2em;text-align:center;text-transform:uppercase;background:#0c1520;color:var(--brass);border:2px solid var(--brass);border-radius:8px;padding:6px}@media (orientation:portrait){.tetp .pad{gap:4px;flex:0 0 calc(50% - 3px);width:calc(50% - 3px);min-width:0;box-sizing:border-box}.tetp .pad button{flex:1 1 0;min-width:0;min-height:72px;padding:0 2px;font-size:12px}.tetp .pad button.rotb{font-size:13px}}";
 
 host.innerHTML = '<div class="play"><div class="mid"><canvas id="tc"></canvas></div></div>';
@@ -48,7 +49,7 @@ function endGame() {
   o.innerHTML = "NEW HIGH SCORE!<p>Score " + G.score + " · Lines " + G.lines + "</p><p>Enter your initials</p>";
   const inp = document.createElement("input"); inp.maxLength = 3; inp.placeholder = "AAA"; inp.autocapitalize = "characters"; inp.autocomplete = "off"; inp.spellcheck = false; inp.value = api.store.get("tet.ini", "");
   const b = document.createElement("button"); b.className = "go"; b.textContent = "Save";
-  const save = () => { const n = (inp.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "AAA").slice(0, 3); api.store.set("tet.ini", n); const me = { n, s: G.score, l: G.lines }; top.push(me); top.sort((a, c) => c.s - a.s); top = top.slice(0, TOPN); api.store.set("tet.top", top); hi = top[0].s; show(top.includes(me) ? me : null); };
+  const save = () => { const n = (inp.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "AAA").slice(0, 3); api.store.set("tet.ini", n); const me = { n, s: G.score, l: G.lines }; top.push(me); top.sort((a, c) => c.s - a.s); top = top.slice(0, TOPN); api.store.set("tet.top", top); hi = top[0].s; show(top.includes(me) ? me : null); api.cloud.post("tet", n, G.score, G.lines).then(t => { if (t && t.length && o.isConnected) { top = t.map(e => ({ n: e.n, s: e.s, l: e.l })); hi = top[0].s; api.store.set("tet.top", top); const k = top.find(e => e.n === me.n && e.s === me.s); show(k || null); } }); };
   b.onclick = save; inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") save(); }; inp.onkeyup = e => e.stopPropagation();
   o.appendChild(inp); o.appendChild(b); setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
   api.say("NEW HIGH SCORE. DON'T SPEND IT ALL IN ONE PLACE.", 6000);

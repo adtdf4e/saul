@@ -142,7 +142,7 @@ const sctx = $('#saul').getContext('2d');
 let lastN = 0;
 function frame() {
   if (G && window.SaulScene) { const ty = SaulScene.draw(sctx, G, Date.now() + skew(), pid);
-    { const sc = window.SaulSync && SaulSync.tick(Date.now() + skew()); if (sc) { sctx.fillStyle = '#2024a8'; sctx.fillRect(0, 0, 480, 150); sctx.imageSmoothingEnabled = false; sctx.drawImage(sc, 0, 8, 480, 133); } }
+    { if (window.SaulSync) SaulSync.feed(G); const sc = window.SaulSync && SaulSync.tick(Date.now() + skew()); if (sc) { sctx.imageSmoothingEnabled = false; sctx.drawImage(sc, 0, 0, 480, 150); } }
     if (ty && ty.n > lastN && ty.n % 2 === 0) blip(); lastN = ty ? ty.n || 0 : 0; }
   requestAnimationFrame(frame);
 }

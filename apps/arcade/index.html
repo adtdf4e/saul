@@ -72,7 +72,13 @@ let cur = null, capT = 0;
 function say(t, ms) { const c = $("#cap"); c.innerHTML = '<b>SAUL:</b> ' + t.replace(/</g, "&lt;"); clearTimeout(capT); capT = setTimeout(() => { c.textContent = ""; }, ms || 5000); }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function register(g) { GAMES.push(g); }
-const api = { say, pick, store, saul: () => window.SaulCYD, back: () => menu(),
+// shared high scores (Dec 3, 2026): the PC Service app's Worker keeps them so every device shows one list; local copy if offline
+const cloud = {
+  _wk() { try { return parent !== window && parent.wk ? parent.wk : null; } catch (e) { return null; } },
+  async top(g) { const w = this._wk(); if (!w) return null; try { const r = await w("/os/games/scores?g=" + g); return r && r.top ? r.top : null; } catch (e) { return null; } },
+  async post(g, n, s, l) { const w = this._wk(); if (!w) return null; try { const r = await w("/os/games/scores", "POST", { g, n, s, l }); return r && r.top ? r.top : null; } catch (e) { return null; } }
+};
+const api = { cloud, say, pick, store, saul: () => window.SaulCYD, back: () => menu(),
   // pads: build a pad with buttons; each {t:text, cls, down(), up()}; returns the element
   pad(parent, cls, btns) { const p = document.createElement("div"); p.className = "pad " + cls; parent.appendChild(p);
     for (const b of btns) { const e = document.createElement("button"); e.textContent = b.t; if (b.cls) e.className = b.cls; p.appendChild(e);
