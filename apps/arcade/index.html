@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PC Service Arcade</title>
+<meta name="theme-color" content="#0b271f">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{--felt:#12382c;--deep:#0b271f;--ink:#ece3cb;--dim:#a9b8a6;--brass:#d6a94c;--red:#e0483d;--disp:"Silkscreen","Courier New",monospace;--mono:"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:14px/1.4 var(--mono);touch-action:none;user-select:none;-webkit-user-select:none}
+body{background:radial-gradient(ellipse 120% 90% at 40% 0%,var(--felt) 0%,var(--deep) 100%)}
+button{font:500 13px var(--mono);color:var(--ink);background:#1b1d1f;border:1px solid #3a3e41;border-radius:7px;padding:7px 11px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--brass)}button:disabled{opacity:.35}
+button.go{color:#1d1408;background:var(--brass);border-color:var(--brass);font-weight:600}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hdr{display:flex;align-items:center;gap:10px;padding:4px 8px;min-height:0;flex:none;background:rgba(0,0,0,.3);border-bottom:1px solid rgba(236,227,203,.14)}
+#saulbox{position:relative;flex:none;height:62px;cursor:pointer;border-radius:4px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#saulc{height:62px;width:auto;aspect-ratio:314/87;image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#2024a8}
+#saulbox.big{position:fixed;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;width:min(94vw,160vh)}
+#saulbox.big #saulc{height:auto;width:100%}
+#cap{flex:1;min-width:0;font:11px var(--disp);color:var(--brass);line-height:1.3;max-height:62px;overflow:hidden}
+#cap b{color:var(--dim);font-weight:400}
+#hbtn{display:flex;gap:6px;flex:none}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;overflow:auto}
+#menu h1{font:400 clamp(20px,5vw,34px) var(--disp);color:var(--brass);margin:0;text-align:center;letter-spacing:2px}
+#menu p{margin:0;color:var(--dim);font-size:12px;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(140px,210px));gap:12px}
+@media (orientation:landscape) and (max-height:520px){#grid{grid-template-columns:repeat(4,minmax(120px,170px))}#menu{gap:8px}}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(236,227,203,.2);color:var(--ink);font:400 13px var(--disp);text-align:center}
+.tile i{font-style:normal;font-size:34px;line-height:1}
+.tile small{font:11px var(--mono);color:var(--dim)}
+.tile:hover{border-color:var(--brass);background:rgba(0,0,0,.5)}
+.game{position:absolute;inset:0;display:flex}
+.game canvas{display:block;touch-action:none}
+/* the play layout: pads on the sides in landscape, below in portrait */
+.play{position:absolute;inset:0;display:flex;align-items:stretch;justify-content:center;gap:6px;padding:6px}
+.play .mid{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.pad{display:none;flex:none;gap:10px;align-items:center;justify-content:center}
+body.pads .pad{display:flex}
+.pad button{min-width:64px;min-height:64px;font:400 18px var(--disp);border-radius:14px;background:#1d2b27;border:2px solid #3b5148;color:var(--ink);padding:0 10px;touch-action:none}
+.pad button.fire{min-width:96px;min-height:96px;border-radius:50%;background:#7a2a22;border-color:#b5483c}
+.pad button:active,.pad button.on{background:#2f4a40;border-color:var(--brass)}
+.pad button.fire:active,.pad button.fire.on{background:#b5483c}
+@media (orientation:landscape){.play{flex-direction:row}.pad{flex-direction:column;width:112px}}
+@media (orientation:portrait){.play{flex-wrap:wrap;align-content:flex-start}.play .mid{flex:1 1 100%;order:0;height:calc(100% - 124px)}.pad{order:1;flex:1 1 45%;flex-direction:row;height:112px}}
+.hud{font:11px var(--disp);color:var(--ink);letter-spacing:1px}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.6);text-align:center;font:400 22px var(--disp);color:var(--brass);z-index:5}
+.over p{font:12px var(--mono);color:var(--ink);margin:0;max-width:80%}
+</style></head><body>
+<div id="app">
+  <div id="hdr">
+    <div id="saulbox" title="Tap to see Saul bigger"><canvas id="saulc"></canvas></div>
+    <div id="cap"></div>
+    <div id="hbtn"><button id="bmenu">Menu</button></div>
+  </div>
+  <div id="stage"></div>
+</div>
+<script src="saul.js"></script>
+<script src="solitaire.js"></script>
+<script src="invaders.js"></script>
+<script src="tetris.js"></script>
+<script src="hack.js"></script>
+<script>
+"use strict";
+// ---- the arcade shell: menu, header with Saul, one game at a time ----
+const $ = s => document.querySelector(s), stage = $("#stage");
+const GAMES = window.__games = window.__games || [];
+const store = { get(k, d) { try { const v = localStorage.getItem("arcade:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("arcade:" + k, JSON.stringify(v)); } catch (e) {} } };
+let cur = null, capT = 0;
+// Saul's one-liners under his window (his own break lines show in his speech bubble)
+function say(t, ms) { const c = $("#cap"); c.innerHTML = '<b>SAUL:</b> ' + t.replace(/</g, "&lt;"); clearTimeout(capT); capT = setTimeout(() => { c.textContent = ""; }, ms || 5000); }
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function register(g) { GAMES.push(g); }
+const api = { say, pick, store, saul: () => window.SaulCYD, back: () => menu(),
+  // pads: build a pad with buttons; each {t:text, cls, down(), up()}; returns the element
+  pad(parent, cls, btns) { const p = document.createElement("div"); p.className = "pad " + cls; parent.appendChild(p);
+    for (const b of btns) { const e = document.createElement("button"); e.textContent = b.t; if (b.cls) e.className = b.cls; p.appendChild(e);
+      const dn = ev => { ev.preventDefault(); e.classList.add("on"); b.down && b.down(); if (b.rep) { clearInterval(e._r); e._d = setTimeout(() => { e._r = setInterval(b.down, b.rep); }, 220); } };
+      const up = ev => { ev && ev.preventDefault(); e.classList.remove("on"); clearTimeout(e._d); clearInterval(e._r); b.up && b.up(); };
+      e.addEventListener("pointerdown", dn); e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up); e.addEventListener("pointerleave", up); e.addEventListener("contextmenu", ev => ev.preventDefault()); }
+    return p; },
+  beep(f, ms, type) { try { if (!api._ac) api._ac = new (window.AudioContext || window.webkitAudioContext)(); const a = api._ac, o = a.createOscillator(), g = a.createGain(); o.type = type || "square"; o.frequency.value = f; g.gain.value = .035; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + ms / 1000); } catch (e) {} },
+  // fit a canvas of logical size lw x lh inside box (keeps the ratio, crisp pixels)
+  fit(cv, box, lw, lh) { const r = box.getBoundingClientRect(), s = Math.max(.2, Math.min((r.width) / lw, (r.height) / lh)); cv.style.width = Math.floor(lw * s) + "px"; cv.style.height = Math.floor(lh * s) + "px"; },
+};
+function stop() { if (cur && cur.stop) { try { cur.stop(); } catch (e) {} } cur = null; stage.innerHTML = ""; }
+function menu() {
+  stop(); $("#cap").textContent = ""; $("#bmenu").style.display = "none";
+  const m = document.createElement("div"); m.id = "menu";
+  m.innerHTML = '<h1>PC SERVICE ARCADE</h1><p>Pick a game. Saul is watching.</p><div id="grid"></div>';
+  stage.appendChild(m);
+  const g = m.querySelector("#grid");
+  for (const x of GAMES) { const b = document.createElement("button"); b.className = "tile"; b.innerHTML = "<i>" + x.icon + "</i>" + x.title + "<small>" + x.blurb + "</small>"; b.onclick = () => play(x); g.appendChild(b); }
+  const bj = document.createElement("button"); bj.className = "tile"; bj.innerHTML = "<i>♣</i>Saul's BJ<small>multi-player blackjack</small>";
+  bj.onclick = () => { try { if (parent !== window && parent.osGame) { parent.osGame("bj"); return; } } catch (e) {} say("Saul's BJ opens from the PC Service app Start menu."); };
+  g.appendChild(bj);
+  say(pick(["PULL UP A CHAIR.", "WHAT'LL IT BE?", "THE HOUSE ALWAYS WINS. BUT THIS HOUSE IS FREE."]));
+}
+function play(x) {
+  stop(); cur = x; $("#bmenu").style.display = ""; const host = document.createElement("div"); host.className = "game"; stage.appendChild(host);
+  x.start(host, api);
+}
+$("#bmenu").onclick = menu;
+$("#saulbox").onclick = () => { const b = $("#saulbox"); b.classList.toggle("big"); if (b.classList.contains("big")) setTimeout(() => b.classList.remove("big"), 6000); };
+addEventListener("keydown", e => { if (e.key === "Escape") { if ($("#saulbox").classList.contains("big")) $("#saulbox").classList.remove("big"); else if (cur) menu(); } });
+if (matchMedia("(pointer:coarse)").matches || /[?&]pads=1/.test(location.search) || innerWidth < 760) document.body.classList.add("pads");
+SaulCYD.start($("#saulc"));
+// games register themselves from their own files (loaded above), so build the menu once they have
+GAMES.sort((a, b) => a.order - b.order);
+menu();
+const q = location.search.match(/[?&]g=(\w+)/); if (q) { const g = GAMES.find(x => x.id === q[1]); if (g) play(g); }
+</script>
+</body></html>
