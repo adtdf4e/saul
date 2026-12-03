@@ -32,6 +32,7 @@ window.SaulCYD = (() => {
     const p = cy.screen(); if (!p) return;
     const src = new Uint8Array(mem.buffer, p, 320 * 220 * 2);
     for (let y = 0; y < SH; y++) { let j = ((y + SY) * 320 + SX) * 2, o = y * SW; for (let x = 0; x < SW; x++, j += 2) px[o + x] = lut[(src[j] << 8) | src[j + 1]]; }
+    for (let y = 0; y < SH; y++) { const o = y * SW; px[o] = px[o + 1] = px[o + 2] = px[o + 3]; px[o + SW - 1] = px[o + SW - 2] = px[o + SW - 3] = px[o + SW - 4]; } for (let x = 0; x < SW; x++) px[x] = px[SW + x];   // paint over the firmware's light-blue screen border
     ctx.putImageData(img, 0, 0);
   }
   // Dec 3, 2026: Saul reacts to a game. Each kind is a hand packet the firmware already knows how to act out (a changed packet interrupts a break).

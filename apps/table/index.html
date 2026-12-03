@@ -142,7 +142,7 @@ const sctx = $('#saul').getContext('2d');
 let lastN = 0;
 function frame() {
   if (G && window.SaulScene) { const ty = SaulScene.draw(sctx, G, Date.now() + skew(), pid);
-    { if (window.SaulSync) SaulSync.feed(G); const sc = window.SaulSync && SaulSync.tick(Date.now() + skew()); if (sc) { sctx.imageSmoothingEnabled = false; sctx.drawImage(sc, 0, 0, 480, 150); } }
+    { if (window.SaulSync) SaulSync.feed(G); const sc = window.SaulSync && SaulSync.tick(Date.now() + skew()); if (sc) { sctx.imageSmoothingEnabled = false; sctx.fillStyle = '#2024a8'; sctx.fillRect(0, 0, 480, 26); sctx.fillRect(0, 0, 5, 150); sctx.fillRect(475, 0, 5, 150); sctx.drawImage(sc, 4.5, 25.5, 471, 147); /* same 1.5x grid as the old scene's background, so the counter lines up and nothing doubles */ } }
     if (ty && ty.n > lastN && ty.n % 2 === 0) blip(); lastN = ty ? ty.n || 0 : 0; }
   requestAnimationFrame(frame);
 }
