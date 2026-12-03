@@ -1,7 +1,8 @@
 // Saul widget (Dec 2, 2026): the ORIGINAL Saul. Runs the real CYD firmware (cyd.wasm, compiled from the ESP32 blackjack game)
 // and shows just its window + Saul + speech bubble (no title bar, no light-blue border, no cards). Window animations and breaks are the original's own.
 window.SaulCYD = (() => {
-  const SX = 3, SY = 15, SW = 314, SH = 87;           // the part of the 320x220 screen we show
+  const SX = 3, SY = 15, SW = 314, SH = 98;           // the part of the 320x220 screen we show
+  const IDLE = 'CB|E||0|0|0|-|110|0|0'; let curCB = IDLE, cbDirty = false, hand = 1, reactT = 0;
   let lastCP = 0, lastCB = 0, cy = null, mem = null, ctx = null, cv = null, img = null, px = null, lut = null, last = 0, nextBreakAt = 0, started = 0;
   const enc = new TextEncoder(), dec = new TextDecoder();
   function send(s) { if (!cy) return; const b = enc.encode(s), n = Math.min(b.length, 511); new Uint8Array(mem.buffer, cy.inbox(), n).set(b.subarray(0, n)); cy.packet(n); }
@@ -16,7 +17,7 @@ window.SaulCYD = (() => {
       const m = await WebAssembly.instantiate(bytes, { env: { hostNow: () => performance.now() - t0 }, wasi_snapshot_preview1: wasi });
       cy = m.instance.exports; mem = cy.memory; cy._initialize(); cy.seed((Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 || 7); cy.start();
       started = performance.now(); nextBreakAt = started + 60000;
-      send('CP|Blackjack|Bank=$110'); send('CB|E|JS,4S,KS|24|2|14|R|110|10|1');
+      send('CP|Blackjack|Bank=$110'); send(curCB);
       requestAnimationFrame(frame);
     } catch (e) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH); }
   }
@@ -25,7 +26,7 @@ window.SaulCYD = (() => {
     if (t - last < 33) return; last = t;
     if (document.hidden) return;
     if (t - lastCP >= 528) { lastCP = t; send('CP|Blackjack|Bank=$110'); }
-    if (t - lastCB >= 1000) { lastCB = t; send('CB|E|JS,4S,KS|24|2|14|R|110|10|1'); }
+    if (cbDirty || t - lastCB >= 1000) { lastCB = t; cbDirty = false; send(curCB); }
     if (t > nextBreakAt) { send('CK|B|1'); nextBreakAt = t + 150000 + Math.random() * 90000; }   // the dealer's next break, now
     cy.loop();
     const p = cy.screen(); if (!p) return;
@@ -33,5 +34,12 @@ window.SaulCYD = (() => {
     for (let y = 0; y < SH; y++) { let j = ((y + SY) * 320 + SX) * 2, o = y * SW; for (let x = 0; x < SW; x++, j += 2) px[o + x] = lut[(src[j] << 8) | src[j + 1]]; }
     ctx.putImageData(img, 0, 0);
   }
-  return { start, send, breakNow() { send('CK|B|1'); } };
+  // Dec 3, 2026: Saul reacts to a game. Each kind is a hand packet the firmware already knows how to act out (a changed packet interrupts a break).
+  const KINDS = { deal: ['P', '7H,??', 7, 2, 13, '-', 1800], good: ['E', '10S,7H', 17, 2, 20, 'W', 2600], win: ['E', 'AS,KH', 21, 2, 21, 'B', 7000], stuck: ['E', '10S,9H', 19, 2, 17, 'X', 3500], bust: ['E', '10S,6H', 16, 3, 24, 'U', 3000] };
+  function react(kind, ms) {
+    const k = KINDS[kind]; if (!k || !cy) return;
+    curCB = 'CB|' + k[0] + '|' + k[1] + '|' + k[2] + '|' + k[3] + '|' + k[4] + '|' + k[5] + '|110|10|' + (++hand); cbDirty = true;
+    clearTimeout(reactT); reactT = setTimeout(() => { curCB = IDLE; cbDirty = true; }, ms || k[6]);
+  }
+  return { start, send, react, breakNow() { send('CK|B|1'); } };
 })();

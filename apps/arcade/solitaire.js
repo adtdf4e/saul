@@ -2,7 +2,7 @@
 (window.__games = window.__games || []).push({ id: "sol", order: 1, icon: "♠", title: "Solitaire", blurb: "Klondike, draw 1 or 3", start(host, api) {
 "use strict";
 const SUITS = ["♠", "♥", "♦", "♣"], RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], isRed = s => s === 1 || s === 2;
-let S = null, undo = [], draw3 = api.store.get("sol.d3", false), t0 = 0, secs = 0, timer = 0, raf = 0, drag = null, hint = null, win = null, auto = false, moves = 0, score = 0, lastSay = 0, best = api.store.get("sol.best", 0);
+let dealing = null, lastReact = 0, idleT = 0, S = null, undo = [], draw3 = api.store.get("sol.d3", false), t0 = 0, secs = 0, timer = 0, raf = 0, drag = null, hint = null, win = null, auto = false, moves = 0, score = 0, lastSay = 0, best = api.store.get("sol.best", 0);
 api.cloud.top("sol").then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); } });
 const logo = new Image(); logo.src = "logo.png";
 
@@ -21,7 +21,20 @@ function newGame(keepSay) {
   host.querySelector(".over") && host.querySelector(".over").remove();
   clearInterval(timer); timer = setInterval(() => { if (t0 && !win) { secs = Math.floor((Date.now() - t0) / 1000); updStat(); } }, 500);
   if (!keepSay) say(api.pick(["NEW DEAL. GOOD LUCK.", "SHUFFLED FAIR AND SQUARE.", "LET'S SEE WHAT YOU GOT.", "DEALING. NO PEEKING."]), true);
-  updStat(); draw();
+  updStat(); startDeal(true);
+}
+// Saul deals: cards fly from him (top middle) to the piles, one by one in real dealing order (row by row)
+const FLY = 300, PER = 75;
+const ordOf = (c, i) => i * 7 - (i * (i - 1)) / 2 + (c - i);
+function startDeal(show) {
+  if (!show) { dealing = null; draw(); return; }
+  dealing = { t0: Date.now(), now: Date.now() }; try { api.dealer(true); api.react("deal", 28 * PER + FLY + 400); } catch (e) {}
+  draw();
+}
+function endDeal() { dealing = null; try { api.dealer(false); } catch (e) {} draw(); }
+function react(kind, line, p) {
+  const n = Date.now(); if (n - lastReact < 7000 || Math.random() > (p === undefined ? 1 : p)) return; lastReact = n;
+  if (line) say(Array.isArray(line) ? api.pick(line) : line, true); try { api.react(kind); } catch (e) {}
 }
 const snap = () => JSON.stringify([S, moves, score]);
 function push() { undo.push(snap()); if (undo.length > 300) undo.shift(); if (!t0) t0 = Date.now(); }
@@ -79,11 +92,13 @@ function draw() {
   for (let i = S.waste.length - shown; i < S.waste.length; i++) { if (drag && drag.src === "w" && i === S.waste.length - 1) continue; const p = wastePos(i); drawFace(p.x, p.y, S.waste[i]); }
   for (let f = 0; f < 4; f++) { const x = L.colX(3 + f); slot(x, L.top, SUITS[f]); const pile = S.found[f]; if (pile.length) { const t = pile[pile.length - 1]; if (!(drag && drag.src === "f" && drag.i === f)) drawFace(x, L.top, t); else if (pile.length > 1) drawFace(x, L.top, pile[pile.length - 2]); } }
   for (let c = 0; c < 7; c++) { const col = S.tab[c]; if (!col.length) { slot(L.colX(c), L.ty, "K"); continue; }
-    for (let i = 0; i < col.length; i++) { if (drag && drag.src === "t" && drag.c === c && i >= drag.i) break; const p = cardPos(c, i); col[i].up ? drawFace(p.x, p.y, col[i]) : drawBack(p.x, p.y, col[i]); } }
+    for (let i = 0; i < col.length; i++) { if (drag && drag.src === "t" && drag.c === c && i >= drag.i) break; const p = cardPos(c, i);
+      if (dealing) { const el = dealing.now - dealing.t0 - ordOf(c, i) * PER; if (el < 0) continue; if (el < FLY) { const k = 1 - Math.pow(1 - el / FLY, 3), ox = W / 2 - L.cw / 2, oy = -L.ch * .6; drawBack(ox + (p.x - ox) * k, oy + (p.y - oy) * k, col[i]); continue; } }
+      col[i].up ? drawFace(p.x, p.y, col[i]) : drawBack(p.x, p.y, col[i]); } }
   if (hint) { const pulse = .5 + .5 * Math.sin(Date.now() / 120); ctx.strokeStyle = "rgba(255,214,90," + (.6 + .4 * pulse) + ")"; ctx.lineWidth = 3; for (const h of [hint.from, hint.to]) if (h) { rr(h.x - 2, h.y - 2, L.cw + 4, h.h + 4, L.cw * .11); ctx.stroke(); } }
   if (drag) { drag.cards.forEach((c, k) => drawFace(drag.x, drag.y + k * L.fu, c, true)); }
 }
-function loop() { raf = requestAnimationFrame(loop); if (win) { stepWin(); return; } if (hint || drag) draw(); }
+function loop() { raf = requestAnimationFrame(loop); if (win) { stepWin(); return; } if (dealing) { dealing.now = Date.now(); if (dealing.now - dealing.t0 > 27 * PER + FLY + 150) { endDeal(); return; } draw(); return; } if (hint || drag) draw(); }
 
 // ---------- rules ----------
 function canTab(c, dest) { if (!dest.length) return c.r === 13; const t = dest[dest.length - 1]; return t.up && t.r === c.r + 1 && isRed(t.s) !== isRed(c.s); }
@@ -94,15 +109,17 @@ function afterMove() {
   const left = S.found.reduce((a, p) => a + p.length, 0);
   if (left === 1 && moves < 60) say("FIRST ONE HOME. NICE.", true);
   else if (left === 26) say("HALFWAY THERE.", true);
-  else if (!findMoves().length && !S.stock.length && S.waste.length < 2) say(api.pick(["I THINK YOU'RE STUCK, PAL.", "NO MORE MOVES. TOUGH BREAK.", "THE CARDS HAVE SPOKEN. DEAL AGAIN?"]), true);
+  else if (!findMoves().length && !S.stock.length && S.waste.length < 2) { say(api.pick(["I THINK YOU'RE STUCK, PAL.", "NO MORE MOVES. TOUGH BREAK.", "THE CARDS HAVE SPOKEN. DEAL AGAIN?"]), true); lastReact = 0; react("stuck"); }
   updStat(); draw();
 }
 function moveToFound(src, c, i) { // src 'w' or 't'
-  push(); const card = src === "w" ? S.waste.pop() : S.tab[c].pop(); S.found[card.s].push(card); score += 10; if (src === "t") flipTop(c); afterMove(); }
+  push(); const card = src === "w" ? S.waste.pop() : S.tab[c].pop(); S.found[card.s].push(card); score += 10; if (src === "t") flipTop(c);
+  if (card.r === 13) react("good", ["A KING HOME. VERY CLASSY.", "THAT'S THE SUIT DONE."]); else react("good", ["NICE. THAT ONE'S HOME.", "UP SHE GOES.", "THE HOUSE APPROVES.", "SMOOTH."], .3);
+  afterMove(); }
 function drawStock() {
   push();
   if (S.stock.length) { const n = draw3 ? 3 : 1; for (let k = 0; k < n && S.stock.length; k++) { const c = S.stock.pop(); c.up = true; S.waste.push(c); } moves++; }
-  else if (S.waste.length) { while (S.waste.length) { const c = S.waste.pop(); c.up = false; S.stock.push(c); } if (!draw3) score = Math.max(0, score - 100); moves++; }
+  else if (S.waste.length) { react("stuck", ["ROUND AGAIN. I'LL WAIT.", "BACK THROUGH THE STOCK WE GO."], .5); while (S.waste.length) { const c = S.waste.pop(); c.up = false; S.stock.push(c); } if (!draw3) score = Math.max(0, score - 100); moves++; }
   else { undo.pop(); return; }
   hint = null; updStat(); draw();
 }
@@ -127,7 +144,7 @@ function startAuto() { if (!canAuto()) return; auto = true; const step = () => {
 // ---------- win ----------
 function doWin() {
   clearInterval(timer); const bonus = secs > 30 ? Math.max(0, Math.floor(700000 / secs)) : 0; score += bonus; if (score > best) { best = score; api.store.set("sol.best", best); } if (score > 0) api.cloud.post("sol", api.store.get("tet.ini", "SOL") || "SOL", score, moves).then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); updStat(); } }); updStat();
-  say(api.pick(["WINNER! DRINKS ARE ON ME.", "YOU'RE A REGULAR CARD SHARK.", "WELL I'LL BE. YOU DID IT."]), true); try { api.saul().breakNow(); } catch (e) {}
+  say(api.pick(["WINNER! DRINKS ARE ON ME.", "YOU'RE A REGULAR CARD SHARK.", "WELL I'LL BE. YOU DID IT."]), true); try { api.dealer(true); lastReact = 0; react("win"); } catch (e) {}
   const items = []; for (let k = 12; k >= 0; k--) for (let f = 0; f < 4; f++) items.push({ f, k });
   win = { items, next: 0, last: 0, fly: [], t: Date.now() }; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
@@ -136,7 +153,7 @@ function stepWin() {
   if (win.next < win.items.length && now - win.last > 110) { const it = win.items[win.next++]; win.last = now; win.fly.push({ c: { s: it.f, r: it.k + 1 }, x: L.colX(3 + it.f), y: L.top, vx: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random() * 4), vy: -2 - Math.random() * 3 }); }
   for (const p of win.fly) { p.vy += .35; p.x += p.vx; p.y += p.vy; if (p.y + L.ch > H) { p.y = H - L.ch; p.vy *= -.78; } drawFace(p.x, p.y, p.c); }
   win.fly = win.fly.filter(p => p.x > -L.cw * 2 && p.x < W + L.cw);
-  if (!host.querySelector(".over") && now - win.t > 5000) { const o = document.createElement("div"); o.className = "over"; o.innerHTML = 'YOU WIN!<p>Score ' + score + (score >= best ? " (best)" : "") + " · " + secs + " seconds</p>"; const b = document.createElement("button"); b.className = "go"; b.textContent = "Deal again"; b.onclick = () => newGame(); o.appendChild(b); host.appendChild(o); }
+  if (!host.querySelector(".over") && now - win.t > 5000) { const o = document.createElement("div"); o.className = "over"; o.innerHTML = 'YOU WIN!<p>Score ' + score + (score >= best ? " (best)" : "") + " · " + secs + " seconds</p>"; const b = document.createElement("button"); b.className = "go"; b.textContent = "Deal again"; b.onclick = () => { try { api.dealer(false); } catch (e) {} newGame(); }; o.appendChild(b); host.appendChild(o); }
 }
 
 // ---------- input ----------
@@ -149,7 +166,7 @@ function hit(px, py) {
 }
 const pt = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 cv.addEventListener("pointerdown", e => {
-  if (win || auto) return; const p = pt(e), h = hit(p.x, p.y); if (!h) return; cv.setPointerCapture(e.pointerId); hint = null;
+  if (win || auto || dealing) return; const p = pt(e), h = hit(p.x, p.y); if (!h) return; cv.setPointerCapture(e.pointerId); hint = null;
   if (h.src === "s") { drag = { tap: true, src: "s", sx: p.x, sy: p.y, moved: false, cards: [] }; return; }
   let cards, pos;
   if (h.src === "w") { cards = [S.waste[S.waste.length - 1]]; pos = wastePos(S.waste.length - 1); }
@@ -191,6 +208,6 @@ bd.onclick = () => { draw3 = !draw3; api.store.set("sol.d3", draw3); bd.textCont
 const ro = new ResizeObserver(layout); ro.observe(box);
 const key = e => { if (e.key === "u" || (e.ctrlKey && e.key === "z")) doUndo(); else if (e.key === "h") doHint(); else if (e.key === " ") { e.preventDefault(); drawStock(); } };
 addEventListener("keydown", key);
-this.stop = () => { cancelAnimationFrame(raf); clearInterval(timer); ro.disconnect(); removeEventListener("keydown", key); };
+this.stop = () => { try { api.dealer(false); } catch (e) {} cancelAnimationFrame(raf); clearInterval(timer); ro.disconnect(); removeEventListener("keydown", key); };
 layout(); newGame(true); say("SOLITAIRE. TAP A CARD AND I'LL MOVE IT, OR DRAG IT.", true); raf = requestAnimationFrame(loop);
 } });

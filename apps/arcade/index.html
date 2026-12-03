@@ -14,8 +14,9 @@ button:hover:not(:disabled){border-color:var(--brass)}button:disabled{opacity:.3
 button.go{color:#1d1408;background:var(--brass);border-color:var(--brass);font-weight:600}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #hdr{display:flex;align-items:center;gap:8px;padding:2px 6px;min-height:0;flex:none;background:rgba(0,0,0,.3);border-bottom:1px solid rgba(236,227,203,.14)}
-#saulbox{position:relative;flex:none;height:34px;cursor:pointer;border-radius:4px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-#saulc{height:34px;width:auto;aspect-ratio:314/87;image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#2024a8}
+#saulbox{position:relative;z-index:30;transform-origin:50% 0;transition:transform .35s ease;flex:none;height:34px;cursor:pointer;border-radius:4px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#saulc{height:34px;width:auto;aspect-ratio:314/98;image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#2024a8}
+#saulbox.dealer{pointer-events:none;box-shadow:0 6px 22px rgba(0,0,0,.6)}
 #saulbox.big{position:fixed;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;width:min(94vw,160vh)}
 #saulbox.big #saulc{height:auto;width:100%}
 #cap{flex:1;min-width:0;font:10px var(--disp);color:var(--brass);line-height:1.25;max-height:34px;overflow:hidden}
@@ -78,7 +79,13 @@ const cloud = {
   async top(g) { const w = this._wk(); if (!w) return null; try { const r = await w("/os/games/scores?g=" + g); return r && r.top ? r.top : null; } catch (e) { return null; } },
   async post(g, n, s, l) { const w = this._wk(); if (!w) return null; try { const r = await w("/os/games/scores", "POST", { g, n, s, l }); return r && r.top ? r.top : null; } catch (e) { return null; } }
 };
-const api = { cloud, say, pick, store, saul: () => window.SaulCYD, back: () => menu(),
+// Saul steps up to the middle of the table (bigger, over the felt) while he deals and when you win
+function dealer(on) {
+  const b = $("#saulbox"); if (!on) { b.style.transform = ""; b.classList.remove("dealer"); return; }
+  b.style.transform = ""; const r = b.getBoundingClientRect(), sc = Math.max(1, Math.min(2.6, innerWidth * .72 / r.width, innerHeight * .2 / r.height));
+  b.classList.add("dealer"); b.style.transform = "translate(" + Math.round(innerWidth / 2 - (r.left + r.width / 2)) + "px,0) scale(" + sc.toFixed(2) + ")";
+}
+const api = { cloud, say, pick, store, dealer, react: (k, ms) => { try { SaulCYD.react(k, ms); } catch (e) {} }, saul: () => window.SaulCYD, back: () => menu(),
   // pads: build a pad with buttons; each {t:text, cls, down(), up()}; returns the element
   pad(parent, cls, btns) { const p = document.createElement("div"); p.className = "pad " + cls; parent.appendChild(p);
     for (const b of btns) { const e = document.createElement("button"); e.textContent = b.t; if (b.cls) e.className = b.cls; p.appendChild(e);
