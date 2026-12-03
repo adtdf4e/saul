@@ -97,18 +97,19 @@ function menu() {
   g.appendChild(bj);
   say(pick(["PULL UP A CHAIR.", "WHAT'LL IT BE?", "THE HOUSE ALWAYS WINS. BUT THIS HOUSE IS FREE."]));
 }
+let direct = false;
 function play(x) {
-  stop(); cur = x; $("#bmenu").style.display = ""; const host = document.createElement("div"); host.className = "game"; stage.appendChild(host);
+  stop(); cur = x; $("#bmenu").style.display = direct ? "none" : ""; const host = document.createElement("div"); host.className = "game"; stage.appendChild(host);
   x.start(host, api);
 }
 $("#bmenu").onclick = menu;
 $("#saulbox").onclick = () => { const b = $("#saulbox"); b.classList.toggle("big"); if (b.classList.contains("big")) setTimeout(() => b.classList.remove("big"), 6000); };
-addEventListener("keydown", e => { if (e.key === "Escape") { if ($("#saulbox").classList.contains("big")) $("#saulbox").classList.remove("big"); else if (cur) menu(); } });
+addEventListener("keydown", e => { if (e.key === "Escape") { if ($("#saulbox").classList.contains("big")) $("#saulbox").classList.remove("big"); else if (cur && !direct) menu(); } });
 if (matchMedia("(pointer:coarse)").matches || /[?&]pads=1/.test(location.search) || innerWidth < 760) document.body.classList.add("pads");
 SaulCYD.start($("#saulc"));
 // games register themselves from their own files (loaded above), so build the menu once they have
 GAMES.sort((a, b) => a.order - b.order);
 menu();
-const q = location.search.match(/[?&]g=(\w+)/); if (q) { const g = GAMES.find(x => x.id === q[1]); if (g) play(g); }
+const q = location.search.match(/[?&]g=(\w+)/); if (q) { const g = GAMES.find(x => x.id === q[1]); if (g) { direct = true; play(g); } }
 </script>
 </body></html>
