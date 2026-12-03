@@ -12,7 +12,7 @@ let W = 0, H = 0, dpr = 1, L = null;
 
 function say(t, force) { const n = Date.now(); if (!force && n - lastSay < 6000) return; lastSay = n; api.say(t); }
 function newGame(keepSay) {
-  const deck = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ s, r, up: false });
+  const deck = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ s, r, up: false, j: { x: (Math.random() - .5) * .08, y: (Math.random() - .5) * .03, r: (Math.random() - .5) * .045 } });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   S = { stock: [], waste: [], found: [[], [], [], []], tab: [[], [], [], [], [], [], []] };
   for (let c = 0; c < 7; c++) for (let k = 0; k <= c; k++) { const x = deck.pop(); x.up = k === c; S.tab[c].push(x); }
@@ -47,13 +47,16 @@ function wastePos(i, n) { const shown = draw3 ? Math.min(3, S.waste.length) : 1,
 
 // ---------- drawing ----------
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
-function drawBack(x, y) {
+function drawBack(x, y, c) {
+  const j = c && c.j; if (j) { ctx.save(); ctx.translate(x + j.x * L.cw + L.cw / 2, y + j.y * L.ch + L.ch / 2); ctx.rotate(j.r); ctx.translate(-L.cw / 2, -L.ch / 2); x = 0; y = 0; }
   const { cw, ch } = L, r = cw * .09; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2; rr(x, y, cw, ch, r); ctx.fillStyle = "#16306a"; ctx.fill(); ctx.restore();
   rr(x + 1, y + 1, cw - 2, ch - 2, r); ctx.strokeStyle = "#f4efe0"; ctx.lineWidth = 1.5; ctx.stroke();
   const p = cw * .09; rr(x + p, y + p, cw - 2 * p, ch - 2 * p, r * .6); ctx.fillStyle = "#fbf8ef"; ctx.fill(); ctx.strokeStyle = "#e8742a"; ctx.lineWidth = 1.2; ctx.stroke();
   if (logo.complete && logo.naturalWidth) { const iw = cw - 2 * p - 4, ih = iw * logo.naturalHeight / logo.naturalWidth; ctx.drawImage(logo, x + p + 2, y + ch / 2 - ih / 2, iw, ih); }
+  if (j) ctx.restore();
 }
-function drawFace(x, y, c) {
+function drawFace(x, y, c, noj) {
+  const j = !noj && c.j; if (j) { ctx.save(); ctx.translate(x + j.x * L.cw + L.cw / 2, y + j.y * L.ch + L.ch / 2); ctx.rotate(j.r); ctx.translate(-L.cw / 2, -L.ch / 2); x = 0; y = 0; }
   const { cw, ch } = L, r = cw * .09, col = isRed(c.s) ? "#c8261d" : "#16181c"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2; rr(x, y, cw, ch, r); ctx.fillStyle = "#fbf8ef"; ctx.fill(); ctx.restore();
   rr(x + .5, y + .5, cw - 1, ch - 1, r); ctx.strokeStyle = "#b9b2a0"; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = col; ctx.textAlign = "left"; ctx.textBaseline = "top";
@@ -62,21 +65,22 @@ function drawFace(x, y, c) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   if (c.r > 10) { ctx.strokeStyle = col; ctx.lineWidth = 1; rr(x + cw * .26, y + ch * .22, cw * .62, ch * .56, 3); ctx.stroke(); ctx.font = "bold " + cw * .5 + "px Georgia, serif"; ctx.fillText(RANKS[c.r], x + cw * .57, y + ch * .45); ctx.font = cw * .3 + "px Arial, sans-serif"; ctx.fillText(SUITS[c.s], x + cw * .57, y + ch * .68); }
   else { ctx.font = cw * .62 + "px Arial, sans-serif"; ctx.fillText(SUITS[c.s], x + cw * .57, y + ch * .6); }
+  if (j) ctx.restore();
 }
 function slot(x, y, label) { rr(x, y, L.cw, L.ch, L.cw * .09); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill(); ctx.strokeStyle = "rgba(236,227,203,.22)"; ctx.lineWidth = 1.5; ctx.stroke(); if (label) { ctx.fillStyle = "rgba(236,227,203,.28)"; ctx.font = L.cw * .5 + "px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, x + L.cw / 2, y + L.ch / 2); } }
 function draw() {
   if (!L || !S) return; if (win) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
   // stock + waste + foundations
-  const sx = L.colX(0); if (S.stock.length) drawBack(sx, L.top); else { slot(sx, L.top); ctx.fillStyle = "rgba(236,227,203,.35)"; ctx.font = L.cw * .45 + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("↻", sx + L.cw / 2, L.top + L.ch / 2); }
+  const sx = L.colX(0); if (S.stock.length) drawBack(sx, L.top, S.stock[S.stock.length - 1]); else { slot(sx, L.top); ctx.fillStyle = "rgba(236,227,203,.35)"; ctx.font = L.cw * .45 + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("↻", sx + L.cw / 2, L.top + L.ch / 2); }
   slot(wasteX(), L.top);
   const shown = draw3 ? Math.min(3, S.waste.length) : Math.min(1, S.waste.length);
   for (let i = S.waste.length - shown; i < S.waste.length; i++) { if (drag && drag.src === "w" && i === S.waste.length - 1) continue; const p = wastePos(i); drawFace(p.x, p.y, S.waste[i]); }
   for (let f = 0; f < 4; f++) { const x = L.colX(3 + f); slot(x, L.top, SUITS[f]); const pile = S.found[f]; if (pile.length) { const t = pile[pile.length - 1]; if (!(drag && drag.src === "f" && drag.i === f)) drawFace(x, L.top, t); else if (pile.length > 1) drawFace(x, L.top, pile[pile.length - 2]); } }
   for (let c = 0; c < 7; c++) { const col = S.tab[c]; if (!col.length) { slot(L.colX(c), L.ty, "K"); continue; }
-    for (let i = 0; i < col.length; i++) { if (drag && drag.src === "t" && drag.c === c && i >= drag.i) break; const p = cardPos(c, i); col[i].up ? drawFace(p.x, p.y, col[i]) : drawBack(p.x, p.y); } }
+    for (let i = 0; i < col.length; i++) { if (drag && drag.src === "t" && drag.c === c && i >= drag.i) break; const p = cardPos(c, i); col[i].up ? drawFace(p.x, p.y, col[i]) : drawBack(p.x, p.y, col[i]); } }
   if (hint) { const pulse = .5 + .5 * Math.sin(Date.now() / 120); ctx.strokeStyle = "rgba(255,214,90," + (.6 + .4 * pulse) + ")"; ctx.lineWidth = 3; for (const h of [hint.from, hint.to]) if (h) { rr(h.x - 2, h.y - 2, L.cw + 4, h.h + 4, L.cw * .11); ctx.stroke(); } }
-  if (drag) { drag.cards.forEach((c, k) => drawFace(drag.x, drag.y + k * L.fu, c)); }
+  if (drag) { drag.cards.forEach((c, k) => drawFace(drag.x, drag.y + k * L.fu, c, true)); }
 }
 function loop() { raf = requestAnimationFrame(loop); if (win) { stepWin(); return; } if (hint || drag) draw(); }
 

@@ -2,7 +2,7 @@
 // and shows just its window + Saul + speech bubble (no title bar, no light-blue border, no cards). Window animations and breaks are the original's own.
 window.SaulCYD = (() => {
   const SX = 3, SY = 15, SW = 314, SH = 87;           // the part of the 320x220 screen we show
-  let cy = null, mem = null, ctx = null, cv = null, img = null, px = null, lut = null, last = 0, nextBreakAt = 0, started = 0;
+  let lastCP = 0, lastCB = 0, cy = null, mem = null, ctx = null, cv = null, img = null, px = null, lut = null, last = 0, nextBreakAt = 0, started = 0;
   const enc = new TextEncoder(), dec = new TextDecoder();
   function send(s) { if (!cy) return; const b = enc.encode(s), n = Math.min(b.length, 511); new Uint8Array(mem.buffer, cy.inbox(), n).set(b.subarray(0, n)); cy.packet(n); }
   async function start(canvas) {
@@ -16,7 +16,7 @@ window.SaulCYD = (() => {
       const m = await WebAssembly.instantiate(bytes, { env: { hostNow: () => performance.now() - t0 }, wasi_snapshot_preview1: wasi });
       cy = m.instance.exports; mem = cy.memory; cy._initialize(); cy.seed((Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 || 7); cy.start();
       started = performance.now(); nextBreakAt = started + 60000;
-      send('CP|Blackjack|Bank=$100'); send('CB|E|JS,4S,KS|24|2|14|R|110|10|1');
+      send('CP|Blackjack|Bank=$110'); send('CB|E|JS,4S,KS|24|2|14|R|110|10|1');
       requestAnimationFrame(frame);
     } catch (e) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH); }
   }
@@ -24,6 +24,8 @@ window.SaulCYD = (() => {
     requestAnimationFrame(frame);
     if (t - last < 33) return; last = t;
     if (document.hidden) return;
+    if (t - lastCP >= 528) { lastCP = t; send('CP|Blackjack|Bank=$110'); }
+    if (t - lastCB >= 1000) { lastCB = t; send('CB|E|JS,4S,KS|24|2|14|R|110|10|1'); }
     if (t > nextBreakAt) { send('CK|B|1'); nextBreakAt = t + 150000 + Math.random() * 90000; }   // the dealer's next break, now
     cy.loop();
     const p = cy.screen(); if (!p) return;
