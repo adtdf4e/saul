@@ -2,7 +2,7 @@
 (window.__games = window.__games || []).push({ id: "sol", order: 1, icon: "♠", title: "Solitaire", blurb: "Klondike, draw 1 or 3", start(host, api) {
 "use strict";
 const SUITS = ["♠", "♥", "♦", "♣"], RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], isRed = s => s === 1 || s === 2;
-let dealing = null, lastReact = 0, idleT = 0, S = null, undo = [], draw3 = api.store.get("sol.d3", false), t0 = 0, secs = 0, timer = 0, raf = 0, drag = null, hint = null, win = null, auto = false, moves = 0, score = 0, lastSay = 0, best = api.store.get("sol.best", 0);
+let dealing = null, lastReact = 0, idleT = 0, S = null, undo = [], draw3 = api.store.get("sol.d3", true), t0 = 0, secs = 0, timer = 0, raf = 0, drag = null, hint = null, win = null, auto = false, moves = 0, score = 0, lastSay = 0, best = api.store.get("sol.best", 0);
 api.cloud.top("sol").then(t => { if (t && t.length && t[0].s > best) { best = t[0].s; api.store.set("sol.best", best); } });
 const logo = new Image(); logo.src = "logo.png";
 
